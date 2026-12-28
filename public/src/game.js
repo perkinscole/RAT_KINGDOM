@@ -1,8 +1,8 @@
-// The rules: knights, rats, waves, pickups, and who hits whom.
+// The rules: knights, rats, townspeople, waves, pickups, and who hits whom.
 import * as THREE from 'three';
 import { rand, pick, clamp, damp, turn, wrap } from './util.js';
 import { Knight } from './knight.js';
-import { ARENA, ALLEYS, SEWERS, OBSTACLES } from './world.js';
+import { Folk, nextName } from './folk.js';
 
 // hp and damage are in hearts and light sword hits.
 export const RATS = {
@@ -13,13 +13,14 @@ export const RATS = {
 };
 const BOSSES = ['Fat Morris', 'The Duchess of Drains', 'Gristle', 'Big Cheese', 'Old Nibbles, Eater of Priests'];
 const JOKES = ['Mind the bits.', 'The mop budget has been exceeded.', 'Someone fetch a bigger shovel.', 'The butcher called. He is impressed.', 'That was somebody\'s mother. A rat\'s, but still.', 'Your armour will need soaking.', 'The crows send their thanks.', 'Local cat resigns in shame.', 'Tonight\'s special: stew.', 'Please do not lick the fountain.'];
+const BARKS = { flee: ['Rats! RATS!', 'My turnips!', 'Not the face!', 'Run, you armoured idiots!', 'They ate my hat!', 'I left the stove on!', 'Why are they so BIG?', 'It winked at me!'], saved: ['Bless your stupid hats!', 'I owe you a cheese!', 'You smell awful. Thank you!', 'I\'ll name a goat after you!', 'My heroes! Mind the carpet!'], hurt: ['Aaagh! My good leg!', 'It bit my bottom!', 'Get it OFF!', 'Tell my wife she was right!'] };
 const MAX_HP = 6, MAX_ALIVE = 110;
 const ARC = { A: 1.1, B: 1.1, C: 1.35 };
 
 export class Game {
   constructor(ctx) {
     Object.assign(this, ctx); // scene, hordes, gore, sound, hud, camera
-    this.players = []; this.rats = []; this.corpses = []; this.pickups = []; this.kegs = []; this.queue = []; this.booms = [];
+    this.players = []; this.rats = []; this.corpses = []; this.pickups = []; this.kegs = []; this.queue = []; this.booms = []; this.folk = []; this.crowd = []; this.saved = this.lost = 0; this.kills = 0; this.heat = 0; this.view = { x: 0, d: 25 };
     this.shake = 0; this.stop = 0; this.wave = 0; this.phase = 'idle'; this.timer = 0; this.combo = 0; this.comboT = 0; this.best = 0;
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.s = new THREE.Vector3(); this.e = new THREE.Euler(0, 0, 0, 'YXZ');
     this.makeMeshes();
@@ -31,6 +32,7 @@ export class Game {
     this.models = {
       keg: group([new THREE.CylinderGeometry(0.36, 0.36, 0.95, 10), std(0x6b2418), 0, 0.48, 0], [new THREE.CylinderGeometry(0.385, 0.385, 0.08, 10), std(0x222226), 0, 0.2, 0], [new THREE.CylinderGeometry(0.385, 0.385, 0.08, 10), std(0x222226), 0, 0.76, 0], [new THREE.BoxGeometry(0.3, 0.3, 0.05), std(0xe8dcb5), 0, 0.48, 0.35], [new THREE.CylinderGeometry(0.02, 0.02, 0.25, 5), std(0xd8c9a0, { emissive: 0xff5500 }), 0, 1.05, 0, 0, 0.3]),
       cheese: group([wedge, yellow, 0, 0.15, -0.2], [new THREE.SphereGeometry(0.06, 7, 6), std(0xb07a08), 0.12, 0.31, 0], [new THREE.SphereGeometry(0.05, 7, 6), std(0xb07a08), 0.22, 0.31, -0.02]),
+      leg: group([new THREE.SphereGeometry(0.17, 8, 6), std(0x9a5a24, { emissive: 0x241000 }), 0, 0.32, 0], [new THREE.CylinderGeometry(0.035, 0.045, 0.3, 6), std(0xe8dcc0), 0, 0.12, 0], [new THREE.SphereGeometry(0.06, 6, 5), std(0xe8dcc0), 0, 0, 0]),
       ale: group([new THREE.CylinderGeometry(0.17, 0.2, 0.4, 9), std(0x7a5530, { emissive: 0x201000 }), 0, 0.2, 0], [new THREE.IcosahedronGeometry(0.17, 0), std(0xfff4d8, { emissive: 0x443c28 }), 0, 0.43, 0], [new THREE.TorusGeometry(0.12, 0.03, 5, 9), std(0x3b2817), 0.22, 0.22, 0]),
       sword: group([new THREE.BoxGeometry(0.16, 1, 0.05), std(0xcfd6e0, { metalness: 0.6, roughness: 0.3, emissive: 0x223344 }), 0, 0.75, 0, 0, 0.3], [new THREE.BoxGeometry(0.5, 0.08, 0.1), std(0xc79a3a), 0.15, 0.25, 0, 0, 0.3]),
     };
@@ -44,18 +46,22 @@ export class Game {
   addPlayer(input) {
     const i = [0, 1, 2, 3].find((n) => !this.players.some((p) => p.i === n)); if (i === undefined) return null;
     const knight = new Knight(i, this.scene), ring = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color: knight.info.css, transparent: true, opacity: 0.75, depthWrite: false })); ring.position.y = 0.03; ring.renderOrder = 2; this.scene.add(ring);
-    const p = { i, input, knight, ring, info: knight.info, x: (i - 1.5) * 2, z: 3.6, vx: 0, vz: 0, yaw: 0, kbx: 0, kbz: 0, stats: { kills: 0, hurt: 0, revives: 0, downs: 0, cheese: 0, latched: 0 } };
+    const p = { i, input, knight, ring, info: knight.info, ...this.spot(i), vx: 0, vz: 0, yaw: 0, kbx: 0, kbz: 0, stats: { saved: 0, kills: 0, hurt: 0, revives: 0, downs: 0, cheese: 0, latched: 0 } };
     this.freshen(p); this.players.push(p); this.players.sort((a, b) => a.i - b.i); this.hud.roster(this.players); return p;
   }
+  // Where knight i stands: in line at the start, or beside a friend if the fight is on.
+  spot(i) { const q = this.phase !== 'idle' && this.players.find((p) => !p.dead); if (q) return { x: q.x + rand(-1, 1), z: q.z + rand(0.5, 1) }; const s = this.level.start; return { x: s.x + (i - 1.5) * 2, z: s.z }; }
+  setLevel(level) { this.clearField(); this.level = level; }
   removePlayer(p) { this.unlatch(p); p.knight.remove(); p.ring.removeFromParent(); this.players = this.players.filter((q) => q !== p); this.hud.roster(this.players); if (this.phase !== 'idle') this.checkOver(); }
   freshen(p) { Object.assign(p, { hp: MAX_HP, maxHp: MAX_HP, down: false, dead: false, bleed: 0, revive: 0, act: null, combo: 0, comboT: 0, heavyCd: 0, dodgeCd: 0, inv: 1.5, latched: 0, fast: 0, big: 0, feet: 0, step: 0, stag: 0 }); p.knight.play('Sword_Idle'); p.knight.blood.value = 0; }
 
+  reset() { this.clearField(); this.gore.reset(); this.wave = this.heat = 0; this.combo = this.best = this.kills = this.saved = this.lost = 0; for (const p of this.players) for (const k in p.stats) p.stats[k] = 0; }
   start() {
-    this.clearField(); this.gore.reset(); this.wave = 0; this.combo = this.best = 0; this.kills = 0;
-    this.players.forEach((p, n) => { p.x = (n - (this.players.length - 1) / 2) * 2; p.z = 3.6; p.yaw = Math.PI; p.vx = p.vz = 0; for (const k in p.stats) p.stats[k] = 0; this.freshen(p); });
+    this.reset(); this.story = null; this.prepareCrowd(4); this.lineUp(this.level.start, Math.PI);
     this.phase = 'rest'; this.timer = 2.5; this.hud.banner('The Square', 'Hold it. Hose it down later.');
   }
-  clearField() { for (const o of [...this.pickups, ...this.kegs]) o.mesh.removeFromParent(); for (const l of [this.slashes, this.rings]) { l.forEach((o) => o.mesh.removeFromParent()); l.length = 0; } this.rats.length = this.corpses.length = this.pickups.length = this.kegs.length = this.queue.length = this.booms.length = 0; this.boss = null; this.hud.boss(null); }
+  lineUp({ x, z }, yaw) { this.players.forEach((p, n) => { p.x = x + (n - (this.players.length - 1) / 2) * 2; p.z = z; p.yaw = yaw; p.vx = p.vz = p.kbx = p.kbz = 0; this.freshen(p); }); }
+  clearField() { for (const f of [...this.folk]) this.dismiss(f); this.guide = null; for (const o of [...this.pickups, ...this.kegs]) o.mesh.removeFromParent(); for (const l of [this.slashes, this.rings]) { l.forEach((o) => o.mesh.removeFromParent()); l.length = 0; } this.rats.length = this.corpses.length = this.pickups.length = this.kegs.length = this.queue.length = this.booms.length = 0; this.boss = null; this.hud.boss(null); }
 
   updatePlayer(p, dt, rdt) {
     const inp = p.input.poll(dt, this, p); p.out = inp;
@@ -81,7 +87,7 @@ export class Game {
     }
     if (!a || a.kind !== 'dodge') { const s = p.stag > 0 ? 0.2 : 1; p.vx = damp(p.vx, mx * speed * s, k, dt); p.vz = damp(p.vz, mz * speed * s, k, dt); }
     p.kbx = damp(p.kbx, 0, 7, dt); p.kbz = damp(p.kbz, 0, 7, dt);
-    p.x += (p.vx + p.kbx) * dt; p.z += (p.vz + p.kbz) * dt; this.collide(p, 0.38, true);
+    p.x += (p.vx + p.kbx) * dt; p.z += (p.vz + p.kbz) * dt; this.collide(p, 0.38, true, true); this.leash(p);
     for (const q of this.players) if (q !== p && !q.down) { const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz); if (d < 0.75 && d > 0.001) { p.x += dx / d * (0.75 - d) * 0.5; p.z += dz / d * (0.75 - d) * 0.5; } }
     const moving = Math.hypot(p.vx, p.vz);
     if (a && a.kind !== 'dodge') p.yaw = turn(p.yaw, a.yaw, 30, dt); else if (moving > 0.6) p.yaw = turn(p.yaw, Math.atan2(p.vx, p.vz), 16, dt);
@@ -92,6 +98,8 @@ export class Game {
     for (const c of this.pickups) if (Math.hypot(c.x - p.x, c.z - p.z) < 1) this.take(p, c);
     this.poseKnight(p, dt); void rdt;
   }
+  // One screen for everyone: nobody may walk so far that a friend would fall off the edge.
+  leash(p) { const xs = this.players.filter((q) => q !== p && !q.dead).map((q) => q.x); if (xs.length) p.x = clamp(p.x, Math.max(...xs) - 23, Math.max(Math.max(...xs) - 23, Math.min(...xs) + 23)); }
   poseKnight(p, dt) {
     const K = p.knight; K.root.position.set(p.x, 0, p.z); let yaw = p.yaw; const a = p.act;
     if (a?.kind === 'H') yaw += clamp((a.t - 0.1) / 0.5, 0, 1) * Math.PI * 4;
@@ -123,6 +131,7 @@ export class Game {
       n++; this.hurtRat(r, dmg, dx / d, dz / d, force, { p, how: heavy ? 'heavy' : a.kind === 'C' ? 'launch' : 'cut' });
     }
     for (const k of this.kegs) if (Math.hypot(k.x - p.x, k.z - p.z) < reach + 0.4 && Math.abs(wrap(Math.atan2(k.x - p.x, k.z - p.z) - a.yaw)) < arc) this.light(k);
+    for (const b of this.level.breakables || []) if (!b.broken && Math.hypot(b.x - p.x, b.z - p.z) < reach + b.r && Math.abs(wrap(Math.atan2(b.x - p.x, b.z - p.z) - a.yaw)) < arc + 0.4) { n++; b.hit(dmg, this); }
     if (n) { this.sound.play('hit', { vol: 0.55, x: p.x }); this.shake = Math.min(1, this.shake + 0.08 + n * 0.02 + (heavy ? 0.2 : 0)); p.input.rumble(heavy ? 0.8 : 0.35, heavy ? 180 : 70); } else this.sound.play('miss', { vol: 0.4, rate: heavy ? 0.75 : 1, x: p.x });
   }
   slashFx(p, a, reach, heavy) {
@@ -143,20 +152,26 @@ export class Game {
     if (p.dead) return; p.bleed -= dt; if (Math.random() < dt * 2) this.gore.pool(p.x + rand(-0.5, 0.5), p.z + rand(-0.5, 0.5), rand(0.6, 1.4), 0.4);
     const helpers = this.players.filter((q) => !q.down && Math.hypot(q.x - p.x, q.z - p.z) < 1.9);
     p.revive = clamp(p.revive + (helpers.length ? dt * helpers.length / 2.4 : -dt * 0.4), 0, 1);
-    if (p.revive >= 1) { this.stand(p, 3); helpers[0].stats.revives++; this.sound.ding(); this.hud.toast(`${p.info.name} is back. Smells worse.`, p.info.css); } else if (p.bleed <= 0) { p.dead = true; this.hud.toast(`${p.info.name} is dead. Until the next wave.`, p.info.css); this.checkOver(); }
+    if (p.revive >= 1) { this.stand(p, 3); helpers[0].stats.revives++; this.sound.ding(); this.hud.toast(`${p.info.name} is back. Smells worse.`, p.info.css); } else if (p.bleed <= 0) { p.dead = true; this.hud.toast(`${p.info.name} is dead. ${this.story ? 'Until the next checkpoint.' : 'Until the next wave.'}`, p.info.css); this.checkOver(); }
   }
   stand(p, hp) { p.down = p.dead = false; p.hp = hp; p.inv = 2; p.bleed = p.revive = 0; p.knight.play('LayToIdle', { once: true, speed: 2.2, restart: true }); p.act = { kind: 'up', yaw: p.yaw, t: 0, dur: 0.6, hit: 99 }; }
-  checkOver() { if ((this.phase === 'fight' || this.phase === 'rest') && this.players.every((p) => p.down)) { this.phase = 'over'; this.timer = 0; this.sound.music(false); this.sound.play('over', { vol: 0.7 }); this.onOver(); } }
+  checkOver() { if (['fight', 'rest', 'story'].includes(this.phase) && this.players.every((p) => p.down)) { if (this.story?.secondWind()) return; this.phase = 'over'; this.timer = 0; this.sound.music(false); this.sound.play('over', { vol: 0.7 }); this.onOver(); } }
 
   // ---------- rats ----------
-  spawn(type, boss) {
-    const T = RATS[type], sewer = !boss && type !== 'monster' && Math.random() < 0.35, r = { type, T, boss: !!boss, name: boss, scale: boss ? 1.85 : rand(0.92, 1.1), yaw: 0, y: 0, vy: 0, kx: 0, kz: 0, vx: 0, vz: 0, t: 0, anim: 'run', at: rand(), flash: 0, gore: 0, cd: rand(0.3, 1.2), id: Math.random(), tint: rand(0.8, 1.15) };
-    r.r = T.r * r.scale; r.hp = r.max = boss ? 45 + 28 * this.players.length + this.wave * 3 : T.hp; r.speed = T.speed * rand(0.88, 1.12) * (1 + Math.min(this.wave, 20) * 0.012);
-    if (sewer) { const s = pick(SEWERS); r.x = s.x + rand(-0.2, 0.2); r.z = s.z + rand(-0.2, 0.2); r.state = 'spawn'; r.y = -0.6; r.vy = rand(6, 8); r.yaw = rand(6.28); this.sound.play('scuttle', { vol: 0.3, x: r.x }); }
-    else { const a = pick(ALLEYS); r.x = a.x + rand(-1, 1); r.z = a.z + rand(-1, 1); r.state = 'enter'; r.goal = { x: a.ix + rand(-1, 1), z: a.iz + rand(-1, 1) }; r.yaw = Math.atan2(r.goal.x - r.x, r.goal.z - r.z); }
+  // place: { x, z } to climb out of a hole, or also { ix, iz } to run in from x, z. Left out, the level picks.
+  spawn(type, boss, place) {
+    const L = this.level, T = RATS[type]; place ??= !boss && type !== 'monster' && Math.random() < 0.35 ? pick(L.sewers) : pick(L.alleys);
+    const r = { type, T, boss: !!boss, name: boss, scale: boss ? 1.85 : rand(0.92, 1.1), yaw: 0, y: 0, vy: 0, kx: 0, kz: 0, vx: 0, vz: 0, t: 0, anim: 'run', at: rand(), flash: 0, gore: 0, cd: rand(0.3, 1.2), id: Math.random(), tint: rand(0.8, 1.15) };
+    r.r = T.r * r.scale; r.hp = r.max = boss ? 45 + 28 * this.players.length + this.heat * 3 : T.hp; r.speed = T.speed * rand(0.88, 1.12) * (1 + Math.min(this.heat, 20) * 0.012);
+    if (place.ix === undefined) { const s = place; r.x = s.x + rand(-0.2, 0.2); r.z = s.z + rand(-0.2, 0.2); r.state = 'spawn'; r.y = -0.6; r.vy = rand(6, 8); r.yaw = rand(6.28); this.sound.play('scuttle', { vol: 0.3, x: r.x }); }
+    else { const a = place; r.x = a.x + rand(-1, 1); r.z = a.z + rand(-1, 1); r.state = 'enter'; r.goal = { x: a.ix + rand(-1, 1), z: a.iz + rand(-1, 1) }; r.yaw = Math.atan2(r.goal.x - r.x, r.goal.z - r.z); }
     this.rats.push(r); if (boss) { this.boss = r; this.hud.boss(r); this.sound.play('bossroar', { vol: 0.8 }); } return r;
   }
-  target(r) { let b = null, bd = 1e9; for (const p of this.players) { if (p.down) continue; const d = Math.hypot(p.x - r.x, p.z - r.z) + (p === r.tgt ? -2 : 0); if (d < bd) { bd = d; b = p; } } return b; }
+  target(r) {
+    if (r.after && !this.players.some((p) => !p.down && Math.hypot(p.x - r.x, p.z - r.z) < 3)) return r.after;
+    let b = null, bd = 1e9; const see = (p, bonus) => { const d = Math.hypot(p.x - r.x, p.z - r.z) + (p === r.tgt ? -2 : 0) - bonus; if (d < bd) { bd = d; b = p; } };
+    for (const p of this.players) if (!p.down) see(p, 0); for (const f of this.folk) if (f.prey && !f.down) see(f, r.hungry ? 4 : 1); return b; // townspeople are slower and taste of turnip
+  }
   updateRats(dt) {
     // Neighbour grid, so a horde of a hundred stays cheap.
     const grid = this.grid ??= new Map(); grid.clear(); const key = (x, z) => ((x + 40) | 0) * 100 + ((z + 40) | 0);
@@ -164,7 +179,7 @@ export class Game {
     const attackers = new Map(); for (const r of this.rats) if (r.state === 'windup') attackers.set(r.tgt, (attackers.get(r.tgt) || 0) + 1);
     for (const r of this.rats) {
       const T = r.T; r.t += dt; r.flash = Math.max(0, r.flash - dt * 7); r.cd -= dt; r.kx = damp(r.kx, 0, 6, dt); r.kz = damp(r.kz, 0, 6, dt);
-      if (!r.tgt || r.tgt.down || Math.random() < dt * 1.5) r.tgt = this.target(r);
+      if (!r.tgt || r.tgt.down || (r.tgt.isFolk && !r.tgt.prey) || Math.random() < dt * 1.5) r.tgt = this.target(r);
       const p = r.tgt, dx = p ? p.x - r.x : 0, dz = p ? p.z - r.z : 0, d = Math.hypot(dx, dz) || 1;
       let wx = 0, wz = 0;
       if (r.state === 'latched') { this.ride(r, dt); continue; }
@@ -194,22 +209,23 @@ export class Game {
         for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = grid.get(key(r.x + i, r.z + j)); if (c) for (const q of c) { if (q === r || q.state === 'latched') continue; const ex = r.x - q.x, ez = r.z - q.z, ed = Math.hypot(ex, ez), m = (r.r + q.r) * 0.95; if (ed < m && ed > 0.001) { const push = (m - ed) * (q.r / (r.r + q.r)); r.x += ex / ed * push * Math.min(1, dt * 14); r.z += ez / ed * push * Math.min(1, dt * 14); } } }
         r.x += (r.vx + r.kx) * dt; r.z += (r.vz + r.kz) * dt;
       }
-      this.collide(r, r.r, r.state !== 'enter' && r.state !== 'spawn');
+      this.collide(r, r.r, r.state !== 'enter' && r.state !== 'spawn'); if (Math.abs(r.x - this.view.x) > 45) r.hp = 0; // left behind
       if (r.boss) this.bossThink(r, dt);
       if (Math.random() < dt * 0.02) this.sound.play('squeak', { vol: 0.22, rate: r.type === 'monster' ? 0.55 : r.type === 'baby' ? 1.5 : 1, x: r.x });
     }
     this.rats = this.rats.filter((r) => r.hp > 0);
   }
-  windup(r, wind, charge = false) { r.state = 'windup'; r.t = 0; r.wind = wind; r.at = 0; r.charge = charge; r.cd = rand(1, 2.2); r.flash = 0.35; if (r.type === 'monster') { this.sound.play('roar', { vol: 0.35, rate: r.boss ? 0.7 : 1, x: r.x }); if (!charge) this.ring(r.x + Math.sin(r.yaw) * 1.3 * r.scale, r.z + Math.cos(r.yaw) * 1.3 * r.scale, 2 * r.scale, wind, 0xff3018); } }
+  windup(r, wind, charge = false) { r.state = 'windup'; r.t = 0; r.wind = wind; r.at = 0; r.charge = charge; r.cd = rand(1, 2.2) + (r.lull || 0); r.flash = 0.35; if (r.type === 'monster') { this.sound.play('roar', { vol: 0.35, rate: r.boss ? 0.7 : 1, x: r.x }); if (!charge) this.ring(r.x + Math.sin(r.yaw) * 1.3 * r.scale, r.z + Math.cos(r.yaw) * 1.3 * r.scale, 2 * r.scale, wind, 0xff3018); } }
   lunge(r, dt) {
     const big = r.type === 'monster', len = r.charge ? 1 : big ? 0.3 : 0.36; r.anim = r.charge ? 'run' : 'attack'; r.at = r.charge ? r.at + dt * 4 : 0.42 + r.t / len * 0.58; r.x += r.vx * dt; r.z += r.vz * dt; if (r.vy) { r.vy -= 19 * dt; r.y = Math.max(0, r.y + r.vy * dt); }
+    if (!big || r.charge) for (const f of this.folk) if (!r.did && f.prey && !f.down && Math.hypot(f.x - r.x, f.z - r.z) < r.r + 0.6) { const l = Math.hypot(r.vx, r.vz) || 1; r.did = this.hurtFolk(f, r.T.dmg, r.vx / l, r.vz / l); }
     if (!big || r.charge) for (const p of this.players) {
       if (r.did || p.down || Math.hypot(p.x - r.x, p.z - r.z) > r.r + 0.55) continue;
       if (r.type === 'baby') { if (p.inv > 0 || p.act?.kind === 'dodge' || p.latched >= 4) continue; r.state = 'latched'; r.host = p; r.slot = p.latched++; r.bite = 0.5; p.stats.latched++; this.sound.play('squeak', { rate: 1.6, x: r.x }); if (!this.toldLatch) { this.toldLatch = true; this.hud.toast('Something is on you! Dodge to shake it off.', p.info.css); } return; }
       const l = Math.hypot(r.vx, r.vz) || 1; r.did = this.hurtPlayer(p, r.T.dmg, r.vx / l, r.vz / l, r.charge ? 14 : 6); if (r.did) this.sound.play('bite', { x: r.x });
     }
     if (r.t >= len) {
-      if (big && !r.charge) { const cx = r.x + Math.sin(r.yaw) * 1.1 * r.scale, cz = r.z + Math.cos(r.yaw) * 1.1 * r.scale, R = 2 * r.scale; this.shake = Math.min(1, this.shake + 0.35); this.sound.play('step', { x: r.x }); this.gore.kick(cx, cz, R + 1, 5); for (const p of this.players) { const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz) || 1; if (d < R + 0.3) this.hurtPlayer(p, r.T.dmg, dx / d, dz / d, 11); } }
+      if (big && !r.charge) { const cx = r.x + Math.sin(r.yaw) * 1.1 * r.scale, cz = r.z + Math.cos(r.yaw) * 1.1 * r.scale, R = 2 * r.scale; this.shake = Math.min(1, this.shake + 0.35); this.sound.play('step', { x: r.x }); this.gore.kick(cx, cz, R + 1, 5); for (const p of this.players) { const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz) || 1; if (d < R + 0.3) this.hurtPlayer(p, r.T.dmg, dx / d, dz / d, 11); } for (const f of this.folk) if (f.prey && !f.down && Math.hypot(f.x - cx, f.z - cz) < R) this.hurtFolk(f, r.T.dmg, 0, 1); }
       r.state = 'recover'; r.t = 0; r.y = 0; r.vy = 0; r.vx = r.vz = 0;
     }
   }
@@ -221,7 +237,7 @@ export class Game {
   hurtRat(r, dmg, dx, dz, force, { p = null, how = 'cut' } = {}) {
     if (r.hp <= 0) return; r.hp -= dmg; r.flash = 0.8; r.gore = Math.min(0.55, r.gore + 0.16); const T = r.T;
     if (r.hp <= 0) { this.killRat(r, dx, dz, force, p, how, dmg); return; }
-    this.gore.spray(r.x, T.mid * r.scale + r.y, r.z, dx, dz, 9, 3.5 + force * 0.25); this.sound.squelch(0.7); const heft = r.type === 'monster' ? (r.boss ? 0.08 : 0.25) : 1; r.kx += dx * force * 1.6 * heft; r.kz += dz * force * 1.6 * heft;
+    if (r.boss) r.onHurt?.(r); this.gore.spray(r.x, T.mid * r.scale + r.y, r.z, dx, dz, 9, 3.5 + force * 0.25); this.sound.squelch(0.7); const heft = r.type === 'monster' ? (r.boss ? 0.08 : 0.25) : 1; r.kx += dx * force * 1.6 * heft; r.kz += dz * force * 1.6 * heft;
     if (r.state === 'latched') { r.host.latched--; r.state = 'thrown'; r.vy = 3; return; }
     if (heft === 1 || (how === 'heavy' && !r.boss && r.state !== 'windup')) { r.state = 'stagger'; r.t = 0; r.at = 0; r.stagT = 0.3; r.y = 0; }
   }
@@ -235,7 +251,7 @@ export class Game {
     if (pop) { this.gore.explode(r.x, y, r.z, size * (r.boss ? 2.4 : 1), dx, dz, force * 0.75 + 1); this.sound.play('gob', { vol: 0.5, x: r.x }); }
     else if (how === 'launch') { this.corpse(r, null, dx * force * 1.4, 5.5, dz * force * 1.4, 9); this.gore.spray(r.x, y, r.z, dx, dz, 22, 7); this.gore.pool(r.x, r.z, 1.2 * size + 0.4); }
     else this.slice(r, dx, dz, force);
-    if (r.boss) { this.boss = null; this.hud.boss(null); this.shake = 1; this.hud.banner(`${r.name} is soup`, pick(JOKES)); for (let i = 0; i < 4; i++) this.drop(i ? pick(['cheese', 'ale', 'sword']) : 'cheese', r.x + rand(-2, 2), r.z + rand(-2, 2)); }
+    if (r.boss) { this.boss = null; this.hud.boss(null); this.shake = 1; this.hud.banner(`${r.name} is soup`, pick(this.story ? JOKES.slice(0, 9) : JOKES)); for (let i = 0; i < 4; i++) this.drop(i ? pick(['cheese', 'ale', 'sword']) : 'cheese', r.x + rand(-2, 2), r.z + rand(-2, 2)); }
     else if (r.type === 'monster') this.shake = Math.min(1, this.shake + 0.4);
     if (!r.boss && Math.random() < (r.type === 'monster' ? 0.6 : 0.045)) this.drop(Math.random() < 0.6 ? 'cheese' : pick(['ale', 'sword']), r.x, r.z);
   }
@@ -262,26 +278,31 @@ export class Game {
   // ---------- field ----------
   // Bends a direction around anything solid in the way. bias breaks the tie when it is dead ahead.
   steer(o, wx, wz, r, bias) {
-    for (const b of OBSTACLES) {
-      const ox = b.x - o.x, oz = b.z - o.z, d = Math.hypot(ox, oz), into = (ox * wx + oz * wz) / d; if (d > b.r + r + 1.3 || into <= 0) continue;
+    for (const n of this.level.narrows || []) if (!o.T && (wx > 0 ? n.x0 - o.x > -0.5 && n.x0 - o.x < 5 : o.x - n.x1 > -0.5 && o.x - n.x1 < 5) && Math.abs(o.z - n.z) > n.half - 0.6) { wz = Math.sign(n.z - o.z) * Math.max(Math.abs(wx), 0.7); wx *= 0.15; }
+    for (const b of this.level.obstacles) {
+      if (b.off) continue; const ox = b.x - o.x, oz = b.z - o.z, d = Math.hypot(ox, oz), into = (ox * wx + oz * wz) / d; if (d > b.r + r + 1.3 || into <= 0) continue;
       const along = (ox * wz - oz * wx) / d, side = Math.abs(along) < 0.15 ? Math.sign(bias) || 1 : Math.sign(along), k = Math.min(1, (b.r + r + 1.3 - d) / 0.9);
       wx += (-ox / d * into - oz / d * side * 0.9) * k; wz += (-oz / d * into + ox / d * side * 0.9) * k;
     }
     return [wx, wz];
   }
-  collide(o, r, bound) {
-    for (const b of OBSTACLES) { const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), m = b.r + r; if (d < m) { o.x = b.x + (dx / (d || 1)) * m; o.z = b.z + (dz / (d || 1)) * m; } }
-    if (bound) { o.x = clamp(o.x, -ARENA.x + r, ARENA.x - r); o.z = clamp(o.z, -ARENA.z + r, ARENA.z - r); }
+  // walker: a person, who must use the bridges and stay inside the current stretch of road. Rats swim.
+  collide(o, r, bound, walker) {
+    const B = this.level.bounds; for (const b of this.level.obstacles) { if (b.off) continue; const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), m = b.r + r; if (d < m) { o.x = b.x + (dx / (d || 1)) * m; o.z = b.z + (dz / (d || 1)) * m; } }
+    if (walker) for (const n of this.level.narrows || []) if (o.x > n.x0 - r && o.x < n.x1 + r) { if (n.half > r && Math.abs(o.z - n.z) < n.half + 0.25) o.z = clamp(o.z, n.z - n.half + r, n.z + n.half - r); else o.x = o.x < (n.x0 + n.x1) / 2 ? n.x0 - r : n.x1 + r; }
+    if (bound) { o.x = clamp(o.x, Math.max(B.x0, walker && this.story ? this.story.back : -1e9) + r, Math.min(B.x1, walker && this.story ? this.story.gate : 1e9) - r); o.z = clamp(o.z, B.z0 + r, B.z1 - r); }
   }
   ring(x, z, r, life, color) { const mesh = new THREE.Mesh(this.discGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false })); mesh.position.set(x, 0.04, z); mesh.scale.setScalar(r); mesh.renderOrder = 1; this.scene.add(mesh); this.rings.push({ mesh, t: 0, life }); }
-  drop(kind, x, z) { const mesh = this.models[kind].clone(); const o = { x, z }; this.collide(o, 0.5, true); mesh.position.set(o.x, 0.3, o.z); this.scene.add(mesh); this.pickups.push({ kind, x: o.x, z: o.z, mesh, t: 0 }); }
+  drop(kind, x, z) { const mesh = this.models[kind].clone(); const o = { x, z }; this.collide(o, 0.5, true, true); mesh.position.set(o.x, 0.3, o.z); this.scene.add(mesh); this.pickups.push({ kind, x: o.x, z: o.z, mesh, t: 0 }); }
   take(p, c) {
     if (c.kind === 'cheese') { if (p.hp >= p.maxHp) return; p.hp = Math.min(p.maxHp, p.hp + 2); p.stats.cheese++; this.sound.munch(); this.hud.toast(pick(['Found cheese on the floor. Ate it.', 'Five second rule.', 'Tastes like victory. And rat.']), p.info.css); }
+    if (c.kind === 'leg') { if (p.hp >= p.maxHp) return; p.hp = Math.min(p.maxHp, p.hp + 1); this.sound.munch(); this.hud.toast('Fresh chicken. Extremely fresh.', p.info.css); }
     if (c.kind === 'ale') { p.fast = 10; this.sound.munch(); this.hud.toast(`${p.info.name} drank the questionable ale`, p.info.css); }
     if (c.kind === 'sword') { p.big = 10; this.sound.ding(); this.hud.toast(`${p.info.name} is compensating for something`, p.info.css); }
     c.gone = true; c.mesh.removeFromParent(); this.pickups = this.pickups.filter((q) => !q.gone);
   }
-  addKegs() { const spots = [[-13, 0.5], [13, 1.5], [-3.6, 8.4], [4, 8.6], [-3.6, -7.6], [3.9, -7.8], [-12.6, 5], [13.2, -3.6]].filter(([x, z]) => !this.kegs.some((k) => Math.hypot(k.x - x, k.z - z) < 1)); while (this.kegs.length < 4 && spots.length) { const [x, z] = spots.splice((Math.random() * spots.length) | 0, 1)[0], mesh = this.models.keg.clone(); mesh.position.set(x, 0, z); this.scene.add(mesh); this.kegs.push({ x, z, mesh, fuse: null }); } }
+  addKegs() { const spots = this.level.kegs.filter(([x, z]) => !this.kegs.some((k) => Math.hypot(k.x - x, k.z - z) < 1)); while (this.kegs.length < 4 && spots.length) this.putKeg(...spots.splice((Math.random() * spots.length) | 0, 1)[0]); }
+  putKeg(x, z) { const mesh = this.models.keg.clone(); mesh.position.set(x, 0, z); this.scene.add(mesh); this.kegs.push({ x, z, mesh, fuse: null }); }
   light(k, t = 0.75) { if (k.fuse === null) { k.fuse = t; this.ring(k.x, k.z, 4.2, t, 0xff7a18); } }
   boom(k) {
     const R = 4.2; k.mesh.removeFromParent(); this.sound.boom(); this.shake = 1; this.stop = Math.max(this.stop, 0.06); this.flashLight.position.set(k.x, 2.5, k.z); this.flashLight.intensity = 900;
@@ -300,17 +321,60 @@ export class Game {
     this.flashLight.intensity = damp(this.flashLight.intensity, 0, 9, dt);
   }
 
+  // ---------- townspeople ----------
+  // look: a CAST entry, or nothing for a stranger. Strangers' bodies are reused, because dressing one takes a few milliseconds.
+  addFolk(look, x, z, yaw = 0) {
+    let body = look ? this.crowd.find((b) => b.free && b.look === look) : pick(this.crowd.filter((b) => b.free && !b.cast)); if (!body) { body = new Folk(this.scene, look || {}); body.cast = !!look; if (look) body.look = look; this.crowd.push(body); }
+    body.free = false; body.root.visible = true; body.blood.value = 0; if (!look) body.name = nextName();
+    const f = { isFolk: true, body, name: body.name, x, z, yaw, vx: 0, vz: 0, hp: 5, max: 5, inv: 1, t: 0, path: [], anim: 'Idle_Loop', prey: false, down: false, bark: '', barkT: 0, r: 0.35 }; body.play('Idle_Loop', { restart: true }); this.folk.push(f); return f;
+  }
+  prepareCrowd(n) { while (this.crowd.length < n) { const b = new Folk(this.scene); b.free = true; b.root.visible = false; this.crowd.push(b); } }
+  dismiss(f) { f.gone = true; f.body.free = true; f.body.root.visible = false; this.folk = this.folk.filter((q) => q !== f); }
+  bark(f, text) { f.bark = BARKS[text] ? pick(BARKS[text]) : text; f.barkT = 1.6 + f.bark.length * 0.045; }
+  send(f, path, speed = 4.3) { f.path = [...path]; f.speed = speed * rand(0.93, 1.07); }
+  save(f) {
+    if (f.down || f.counted) return; f.counted = true; f.prey = false; this.saved++; const near = this.players.filter((p) => !p.down).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0]; if (near) near.stats.saved++;
+    if (!this.folk.some((q) => q !== f && q.barkT > 1 && Math.hypot(q.x - f.x, q.z - f.z) < 3)) this.bark(f, 'saved'); this.sound.ding(); this.hud.toast(`${f.name} is safe`, '#8fd68a');
+  }
+  hurtFolk(f, dmg, dx, dz) {
+    if (f.down || f.inv > 0 || f.tough) return false; f.hp -= dmg; f.inv = 1.9 - this.players.length * 0.15; f.body.flash.value = 1; f.body.blood.value = Math.min(1, f.body.blood.value + 0.3); this.gore.spray(f.x, 1, f.z, dx, dz, 14, 4); this.sound.play('bite', { x: f.x }); if (Math.random() < 0.6) this.bark(f, 'hurt');
+    if (f.hp > 0) { f.vx += dx * 3; f.vz += dz * 3; return true; }
+    f.down = true; f.prey = false; f.t = 0; this.lost++; f.barkT = 0; this.sound.scream(f.x, 1.4); this.gore.burst(f.x, 1, f.z, 50, 4.5); this.gore.pool(f.x, f.z, 2.6, 0.9); for (let i = 0; i < 5; i++) this.gore.gib(pick(['meat', 'gut', 'bone', 'fat']), f.x, 0.9, f.z, rand(-3, 3), rand(2, 5), rand(-3, 3), 0.8); f.body.blood.value = 1;
+    this.hud.toast(pick([`${f.name} has been eaten`, `${f.name} is mostly in the rat now`, `Rats 1, ${f.name} 0`]), '#ff8a72'); return true;
+  }
+  updateFolk(dt) {
+    for (const f of [...this.folk]) {
+      f.t += dt; f.inv -= dt; f.barkT -= dt; const B = f.body;
+      if (f.down) { B.play('Death01', { once: true, speed: 1.6 }); if (f.t > 9) B.root.position.y -= dt * 0.3; if (f.t > 12) { B.root.position.y = 0; this.dismiss(f); continue; } if (f.t < 0.1) B.root.position.set(f.x, 0, f.z); B.update(dt); continue; }
+      let wx = 0, wz = 0; const g = f.path[0];
+      if (g) {
+        wx = g.x - f.x; wz = g.z - f.z; const d = Math.hypot(wx, wz) || 1; wx /= d; wz /= d;
+        if (d < 0.7) { f.path.shift(); if (!f.path.length) { if (f.home) { this.save(f); if (Math.random() < 0.7) this.drop(pick(['cheese', 'cheese', 'ale', 'sword']), clamp(f.x, this.level.bounds.x0 + 2, this.level.bounds.x1 - 2), f.z); this.dismiss(f); continue; } f.onArrive?.(f); f.onArrive = null; if (f.gone) continue; } }
+        // Give rats a wide berth.
+        if (f.prey) for (const r of this.rats) { const dx = f.x - r.x, dz = f.z - r.z, q = Math.hypot(dx, dz) || 1; if (q < 3) { const k = (3 - q) * 0.45; wx += dx / q * k; wz += dz / q * k; } }
+        [wx, wz] = this.steer(f, wx, wz, 0.4, f.speed - 4); const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l; }
+      }
+      const sp = f.speed || 0; f.vx = damp(f.vx, wx * sp, 9, dt); f.vz = damp(f.vz, wz * sp, 9, dt); f.x += f.vx * dt; f.z += f.vz * dt; if (!f.ghost) this.collide(f, 0.35, false, true);
+      const v = Math.hypot(f.vx, f.vz); if (v > 0.5) f.yaw = turn(f.yaw, Math.atan2(f.vx, f.vz), 10, dt); else if (f.face) f.yaw = turn(f.yaw, Math.atan2(f.face.x - f.x, f.face.z - f.z), 6, dt);
+      if (v > 3.2) B.play('Sprint_Loop', { speed: v / 5 }); else if (v > 0.5) B.play('Walk_Loop', { speed: v / 1.5 }); else B.play(f.barkT > 0 && f.anim === 'Idle_Loop' ? 'Idle_Talking_Loop' : f.anim, { fade: 0.25 });
+      B.root.position.set(f.x, 0, f.z); B.root.rotation.y = f.yaw; B.root.visible = Math.abs(f.x - this.view.x) < 26; if (B.root.visible) B.update(dt);
+      if (f.leaving && Math.abs(f.x - this.view.x) > 24) { if (f.prey) this.save(f); this.dismiss(f); }
+    }
+  }
+
   // ---------- waves ----------
   nextWave() {
-    const w = ++this.wave, crowd = 0.55 + 0.45 * this.players.length; for (const p of this.players) if (p.down) this.stand(p, 3); this.addKegs(); this.queue.length = 0;
+    const w = this.heat = ++this.wave, crowd = 0.55 + 0.45 * this.players.length; for (const p of this.players) if (p.down) this.stand(p, 3); this.addKegs(); this.queue.length = 0;
     let budget = (5 + w * 3.2) * crowd; const kinds = ['rat', 'rat', 'baby', 'baby']; if (w >= 3) kinds.push('spikey'); if (w >= 6) kinds.push('spikey', 'rat'); if (w >= 4) kinds.push('monster');
     if (w % 5 === 0) { budget *= 0.6; this.spawn('monster', BOSSES[(w / 5 - 1) % BOSSES.length]); this.hud.banner(this.boss.name, `Wave ${w}. It has been eating well.`); } else this.hud.banner(`Wave ${w}`, w === 1 ? 'Here they come.' : pick(JOKES));
     let big = 0; while (budget > 0) { let k = pick(kinds); if (k === 'monster' && ++big > 1 + w / 4) k = 'rat'; budget -= RATS[k].cost; this.queue.push(k); }
-    this.sound.horn(); this.spawnT = 0.5; this.phase = 'fight';
+    this.sound.horn(); this.spawnT = 0.5; this.phase = 'fight'; this.fleeT = rand(3, 7); this.fleeN = w < 2 ? 1 : 1 + (Math.random() * 2 | 0) + (this.players.length > 2);
   }
   updateWaves(dt) {
     if (this.phase === 'rest') { this.timer -= dt; if (this.timer <= 0) this.nextWave(); return; }
     if (this.phase !== 'fight') return;
+    // Someone always picks the worst moment to leave the house.
+    this.fleeT -= dt; if (this.fleeN && this.fleeT <= 0 && this.rats.length) { this.fleeN--; this.fleeT = rand(5, 11); const d = pick(this.level.doors), a = pick(this.level.alleys.filter((q) => Math.hypot(q.ix - d.x, q.iz - d.z) > 14)), f = this.addFolk(null, d.x, d.z); f.prey = true; this.send(f, [{ x: a.ix, z: a.iz }, { x: a.x, z: a.z }]); f.home = true; this.bark(f, 'flee'); this.sound.scream(f.x); }
     this.spawnT -= dt; if (this.queue.length && this.spawnT <= 0 && this.rats.length < MAX_ALIVE) { const n = Math.min(this.queue.length, 1 + (Math.random() * (1 + this.wave / 3)) | 0 || 1); for (let i = 0; i < n; i++) this.spawn(this.queue.pop()); this.spawnT = rand(0.25, 1.1) * Math.max(0.3, 1 - this.wave * 0.05); }
     if (!this.queue.length && !this.rats.length) { this.phase = 'rest'; this.timer = 4.5; this.sound.ding(); this.drop('cheese', rand(-4, 4), rand(4, 8)); for (const p of this.players) if (!p.down) p.hp = Math.min(p.maxHp, p.hp + 1); this.hud.toast('Quiet. Too quiet.'); }
   }
@@ -320,12 +384,13 @@ export class Game {
   update(rdt) {
     this.stop = Math.max(0, this.stop - rdt); const dt = this.stop > 0 ? rdt * 0.08 : rdt; this.time = (this.time || 0) + dt; this.shake = Math.max(0, this.shake - rdt * 1.6); this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
     for (const p of [...this.players]) this.updatePlayer(p, dt, rdt);
-    this.updateRats(dt); this.updateCorpses(dt); this.updateField(dt); this.updateWaves(dt); this.gore.update(dt); this.draw(); this.hud.update(this);
+    this.updateFolk(dt); this.updateRats(dt); this.updateCorpses(dt); this.updateField(dt); if (this.story) this.story.update(dt); else this.updateWaves(dt); this.gore.update(dt); this.draw(); this.hud.update(this);
   }
+  dip(o) { for (const n of this.level.narrows || []) if (o.x > n.x0 && o.x < n.x1 && Math.abs(o.z - n.z) > n.half) return 0.45; return 0; } // swimming
   draw() {
     const { m, q, v, s, e, hordes } = this;
-    for (const r of this.rats) { q.setFromEuler(e.set(r.y > 0.1 && r.state !== 'latched' ? -r.vy * 0.06 : 0, r.yaw, 0)); const sq = r.state === 'windup' ? 1 - Math.sin(Math.min(1, r.t / r.wind) * Math.PI) * 0.15 : 1; m.compose(v.set(r.x, r.y, r.z), q, s.set(r.scale, r.scale * sq, r.scale)); const hot = r.state === 'windup' ? 0.5 : 0; hordes[r.type].push(m, r.anim, r.at, { gore: r.gore, flash: r.flash * 0.6, r: r.tint * (r.boss ? 1.5 : 1) + hot, g: r.tint * (1 - hot * 0.5) * (r.boss ? 0.7 : 1), b: r.tint * (1 - hot * 0.5) * (r.boss ? 0.7 : 1) }); }
-    for (const c of this.corpses) { q.setFromEuler(e.set(c.pitch, c.yaw, c.roll)); m.compose(v.set(c.x, c.y, c.z), q, s.setScalar(c.scale)); hordes[c.type].push(m, c.clip, c.at, { gore: c.gore, cut: c.cut, r: c.tint, g: c.tint * 0.9, b: c.tint * 0.9 }); }
+    for (const r of this.rats) { q.setFromEuler(e.set(r.y > 0.1 && r.state !== 'latched' ? -r.vy * 0.06 : 0, r.yaw, 0)); const sq = r.state === 'windup' ? 1 - Math.sin(Math.min(1, r.t / r.wind) * Math.PI) * 0.15 : 1; m.compose(v.set(r.x, r.y - this.dip(r), r.z), q, s.set(r.scale, r.scale * sq, r.scale)); const hot = r.state === 'windup' ? 0.5 : 0; hordes[r.type].push(m, r.anim, r.at, { gore: r.gore, flash: r.flash * 0.6, r: r.tint * (r.boss ? 1.5 : 1) + hot, g: r.tint * (1 - hot * 0.5) * (r.boss ? 0.7 : 1), b: r.tint * (1 - hot * 0.5) * (r.boss ? 0.7 : 1) }); }
+    for (const c of this.corpses) { q.setFromEuler(e.set(c.pitch, c.yaw, c.roll)); m.compose(v.set(c.x, c.y - this.dip(c), c.z), q, s.setScalar(c.scale)); hordes[c.type].push(m, c.clip, c.at, { gore: c.gore, cut: c.cut, r: c.tint, g: c.tint * 0.9, b: c.tint * 0.9 }); }
     for (const k of ['baby', 'rat', 'spikey', 'monster']) hordes[k].flush();
   }
 }

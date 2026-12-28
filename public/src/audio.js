@@ -11,7 +11,7 @@ const FILES = {
 const GAP = { squeak: 0.07, flesh: 0.05, hit: 0.06, miss: 0.05, gob: 0.08, bite: 0.08, claw: 0.12, hurt: 0.1, scuttle: 1.5 };
 
 export class Sound {
-  constructor() { this.buf = {}; this.last = {}; this.muted = false; }
+  constructor() { this.buf = {}; this.last = {}; this.muted = false; this.cx = 0; }
   // Browsers only allow sound after a click or key press.
   unlock() {
     if (this.ctx) { this.ctx.resume(); return; }
@@ -26,7 +26,7 @@ export class Sound {
     const { ctx } = this; if (!ctx || ctx.state !== 'running') return;
     if (ctx.currentTime - (this.last[name] ?? -9) < (GAP[name] ?? 0.03)) return; this.last[name] = ctx.currentTime;
     const b = this.buf[name]; if (!b) { this.synth(name, vol, rate, x); return; }
-    const s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner(); s.buffer = b; s.playbackRate.value = rate * rand(0.92, 1.08); g.gain.value = vol; p.pan.value = clamp(x / 20, -0.8, 0.8); s.connect(g).connect(p).connect(this.out); s.start();
+    const s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner(); s.buffer = b; s.playbackRate.value = rate * rand(0.92, 1.08); g.gain.value = vol; p.pan.value = clamp((x - this.cx) / 20, -0.8, 0.8); s.connect(g).connect(p).connect(this.out); s.start();
   }
   hiss(f0, f1, len, vol, q = 1, type = 'lowpass', delay = 0) { const { ctx } = this, t = ctx.currentTime + delay, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = this.noise; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(f).connect(g).connect(this.out); s.start(t, rand(0.8)); s.stop(t + len); }
   tone(f0, f1, len, vol, type = 'sine', delay = 0) { const { ctx } = this, t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); o.connect(g).connect(this.out); o.start(t); o.stop(t + len); }
@@ -45,6 +45,13 @@ export class Sound {
   boom() { if (this.ctx?.state !== 'running') return; this.tone(120, 28, 0.7, 0.9); this.hiss(2600, 80, 0.8, 0.8); }
   ding(up = true) { if (this.ctx?.state !== 'running') return; const f = up ? [523, 659, 784] : [440, 349]; f.forEach((q, i) => this.tone(q, q, 0.22, 0.14, 'triangle', i * 0.07)); }
   horn() { if (this.ctx?.state !== 'running') return; for (const f of [147, 220]) { this.tone(f, f * 1.01, 0.35, 0.13, 'sawtooth'); this.tone(f * 1.33, f * 1.33, 0.8, 0.13, 'sawtooth', 0.35); } }
+  // A person in trouble: a wobbling voice through two vowel-shaped filters.
+  scream(x = 0, len = 0.8) {
+    const { ctx } = this; if (ctx?.state !== 'running' || ctx.currentTime - (this.last.scream ?? -9) < 0.5) return; const t = this.last.scream = ctx.currentTime, o = ctx.createOscillator(), w = ctx.createOscillator(), wg = ctx.createGain(), g = ctx.createGain(), p = ctx.createStereoPanner(), f = rand(330, 620); o.type = 'sawtooth'; p.pan.value = clamp((x - this.cx) / 20, -0.8, 0.8);
+    o.frequency.setValueAtTime(f * 0.7, t); o.frequency.linearRampToValueAtTime(f, t + 0.12); o.frequency.exponentialRampToValueAtTime(f * 0.6, t + len); w.frequency.value = rand(6, 9); wg.gain.value = f * 0.05; w.connect(wg).connect(o.frequency); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16, t + 0.06); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    for (const [hz, v] of [[850, 1], [1300, 0.6]]) { const b = ctx.createBiquadFilter(), k = ctx.createGain(); b.type = 'bandpass'; b.frequency.value = hz; b.Q.value = 5; k.gain.value = v; o.connect(b).connect(k).connect(g); } g.connect(p).connect(this.out); o.start(t); w.start(t); o.stop(t + len); w.stop(t + len);
+  }
+  bell(vol = 0.5) { if (this.ctx?.state !== 'running' || this.ctx.currentTime - (this.last.bell ?? -9) < 0.12) return; this.last.bell = this.ctx.currentTime; for (const [k, v, l] of [[0.5, 0.5, 2.2], [1, 0.6, 1.8], [1.19, 0.4, 1.3], [1.5, 0.25, 0.9], [2, 0.3, 0.7], [2.74, 0.2, 0.4]]) this.tone(294 * k, 293 * k, l, v * vol * 0.5); }
   munch() { if (this.ctx?.state !== 'running') return; for (let i = 0; i < 3; i++) this.hiss(1800, 500, 0.07, 0.3, 2, 'bandpass', i * 0.12); }
   music(on) {
     this.wantMusic = on; if (!this.ctx) return;

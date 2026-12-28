@@ -17,12 +17,28 @@ export class Hud {
     for (const p of g.players) {
       const c = this.cards.get(p.i); if (!c) continue;
       c.rects.forEach((r, i) => r.setAttribute('width', Math.max(0, Math.min(1, p.hp - i)) * 24)); c.k.textContent = p.stats.kills; c.cd.style.width = (1 - p.heavyCd / 3) * 100 + '%'; c.c.classList.toggle('ready', p.heavyCd <= 0); c.c.classList.toggle('down', p.down);
-      c.st.textContent = p.dead ? 'Dead until next wave' : p.down ? (p.revive > 0.02 ? `Getting up ${Math.round(p.revive * 100)}%` : `Bleeding out ${Math.ceil(p.bleed)}`) : p.lost ? `${p.input.label} lost` : p.latched ? 'Dodge! Baby on board' : p.big > 0 ? `Big sword ${Math.ceil(p.big)}` : p.fast > 0 ? `Ale ${Math.ceil(p.fast)}` : '';
+      c.st.textContent = p.dead ? (g.story ? 'Dead until a checkpoint' : 'Dead until next wave') : p.down ? (p.revive > 0.02 ? `Getting up ${Math.round(p.revive * 100)}%` : `Bleeding out ${Math.ceil(p.bleed)}`) : p.lost ? `${p.input.label} lost` : p.latched ? 'Dodge! Baby on board' : p.big > 0 ? `Big sword ${Math.ceil(p.big)}` : p.fast > 0 ? `Ale ${Math.ceil(p.fast)}` : '';
     }
-    $('wave').textContent = g.wave ? `Wave ${g.wave}` : ''; const left = g.rats.length + g.queue.length; $('left').textContent = g.phase === 'fight' ? `${left} ${left === 1 ? 'rat' : 'rats'} left` : '';
+    if (!g.story) $('wave').textContent = g.wave ? `Wave ${g.wave}` : ''; const left = g.rats.length + g.queue.length; if (!g.story) $('left').textContent = g.phase === 'fight' ? `${left} ${left === 1 ? 'rat' : 'rats'} left` : '';
     $('combo').textContent = g.combo >= 8 ? `${g.combo} kills in a row` : ''; $('combo').style.fontSize = `${Math.min(40, 20 + g.combo * 0.3)}px`;
     if (this.b) $('bossfill').style.width = Math.max(0, this.b.hp / this.b.max) * 100 + '%';
   }
+  // What the story wants right now. bar: 0 to 1, or null for none.
+  goal(task) { $('wave').textContent = task?.title || ''; $('left').textContent = task?.detail || ''; const b = task?.bar; $('goalbar').hidden = b == null; if (b != null) $('goalfill').style.width = b * 100 + '%'; }
+  say(name, text, color) { const s = $('say'); s.hidden = !name; if (name) { s.style.setProperty('--c', color); s.firstChild.textContent = name; s.lastChild.textContent = text; } }
+  // Speech bubbles and health over townspeople. Anyone in danger off the screen is shown at its edge.
+  tags(g, camera) {
+    this.pool ??= []; this.v ??= camera.position.clone(); let n = 0; const W = innerWidth, H = innerHeight;
+    for (const f of g.folk) {
+      if (f.down || !(f.barkT > 0 || f.prey)) continue; const v = this.v.set(f.x, 2.15, f.z).project(camera); let x = (v.x + 1) * W / 2, y = (1 - v.y) * H / 2; const off = x < 0 || x > W; if (off && (!f.prey || f.hp >= f.max)) continue; x = Math.max(off ? 70 : 0, Math.min(W - (off ? 70 : 0), x)); y = Math.max(120, y);
+      const t = this.pool[n] ??= (() => { const e = el('tag', '<div class="life"><i></i></div><div class="bub"></div>'); $('tags').append(e); return { e, life: e.firstChild, fill: e.firstChild.firstChild, bub: e.lastChild }; })(); n++;
+      t.e.hidden = false; t.e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; t.e.classList.toggle('edge', off); t.life.hidden = !f.prey; t.fill.style.width = Math.max(0, f.hp / f.max) * 100 + '%'; t.life.classList.toggle('low', f.hp <= f.max / 2); const text = off ? 'Help!' : f.barkT > 0 ? f.bark : ''; t.bub.hidden = !text; if (t.bub.textContent !== text) t.bub.textContent = text;
+    }
+    for (let i = n; i < this.pool.length; i++) this.pool[i].e.hidden = true;
+    $('onward').classList.toggle('on', !!g.guide && !g.guide.hit && g.phase === 'story' && this.v.set(g.guide.x, 0, g.guide.z).project(camera).x > 0.55);
+  }
+  modes(kind) { for (const b of document.querySelectorAll('#modes button')) b.classList.toggle('on', b.dataset.kind === kind); }
+  fade() { const f = $('fade'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
   boss(r) { this.b = r; $('boss').classList.toggle('on', !!r); if (r) $('bossname').textContent = r.name; }
   banner(title, sub) { const b = $('banner'); b.innerHTML = ''; b.append(el('t', title), el('s', sub)); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); }
   toast(text, color = '#e9dfc6') { const t = el('toast'); t.textContent = text; t.style.color = color; $('toasts').append(t); while ($('toasts').children.length > 3) $('toasts').firstChild.remove(); setTimeout(() => t.remove(), 3200); }
@@ -33,9 +49,13 @@ export class Hud {
     $('go').textContent = players.length ? 'Press Enter or Start to fight' : 'Scan the code, click, or press any controller button to join';
   }
   over(g) {
+    const won = g.phase === 'won', people = `${g.saved} ${g.saved === 1 ? 'person' : 'people'} saved` + (g.lost ? `, ${g.lost} eaten` : ''); document.body.toggleAttribute('data-won', won); $('overtitle').textContent = won ? 'The road goes on' : 'Eaten'; $('overgo').textContent = won ? 'Enter or Start to play it again' : g.story ? 'Enter or Start to try that bit again' : 'Enter or Start to go again'; this.awards(g);
+    if (g.story) { $('overwave').textContent = won ? `Chapter one is done: ${people}, ${g.kills} rats killed. Next is the city, and whoever sent those crates.` : `The outskirts have won this round. ${people}.`; return; }
     const best = Number(localStorage.ratBest || 0); if (g.wave > best) localStorage.ratBest = g.wave;
     $('overwave').textContent = `You reached wave ${g.wave} and killed ${g.kills} rats.` + (g.wave > best && best ? ' A new record.' : best ? ` Best so far: wave ${Math.max(best, g.wave)}.` : '');
-    const top = (k) => g.players.reduce((a, b) => (b.stats[k] > a.stats[k] ? b : a)); const A = [['kills', 'Butcher of the Year', (v) => `${v} kills`], ['hurt', 'Most Delicious', (v) => `${v} hearts lost`], ['revives', 'Patron Saint', (v) => `${v} ${v === 1 ? 'revive' : 'revives'}`], ['downs', 'Best Nap', (v) => `down ${v} ${v === 1 ? 'time' : 'times'}`], ['cheese', 'Ate It Off the Floor', (v) => `${v} ${v === 1 ? 'cheese' : 'cheeses'}`], ['latched', 'Rat Magnet', (v) => `${v} ${v === 1 ? 'baby' : 'babies'} attached`]];
+  }
+  awards(g) {
+    const top = (k) => g.players.reduce((a, b) => (b.stats[k] > a.stats[k] ? b : a)); const A = [['kills', 'Butcher of the Year', (v) => `${v} kills`], ['hurt', 'Most Delicious', (v) => `${v} ${v === 1 ? 'heart' : 'hearts'} lost`], ['revives', 'Patron Saint', (v) => `${v} ${v === 1 ? 'revive' : 'revives'}`], ['saved', 'Shepherd of Idiots', (v) => `${v} ${v === 1 ? 'person' : 'people'} saved`], ['downs', 'Best Nap', (v) => `down ${v} ${v === 1 ? 'time' : 'times'}`], ['cheese', 'Ate It Off the Floor', (v) => `${v} ${v === 1 ? 'cheese' : 'cheeses'}`], ['latched', 'Rat Magnet', (v) => `${v} ${v === 1 ? 'baby' : 'babies'} attached`]];
     $('awards').innerHTML = ''; for (const [k, name, f] of A) { const p = top(k); if (!p?.stats[k]) continue; const d = el('award', `<b>${name}</b><span>${p.info.name}</span><i>${f(p.stats[k])}</i>`); d.style.setProperty('--c', p.info.css); $('awards').append(d); }
   }
 }

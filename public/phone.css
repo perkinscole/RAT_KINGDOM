@@ -15,8 +15,9 @@ main { position: absolute; inset: 54px env(safe-area-inset-right) env(safe-area-
 #attack { left: 62%; top: 60%; width: min(38vh, 25vw, 172px); aspect-ratio: 1; background: #a3131a; font-size: 24px; } #spin { left: 24%; top: 28%; width: min(26vh, 17vw, 112px); aspect-ratio: 1; background: #4b4238; } #spin.ready { background: var(--c); color: #14110f; } #dodge { left: 20%; top: 80%; width: min(26vh, 17vw, 112px); aspect-ratio: 1; background: #2d4668; }
 #buttons button.on { filter: brightness(1.5); transform: translate(-50%, -50%) scale(.94); } #dodge.now { box-shadow: 0 0 0 5px #ffd451; }
 #start { position: absolute; z-index: 3; top: calc(62px + env(safe-area-inset-top)); left: 27%; transform: translateX(-50%); background: var(--c); color: #14110f; font-weight: 700; font-size: 20px; padding: 13px 28px; border-radius: 8px; }
+#mode { position: absolute; z-index: 3; top: calc(126px + env(safe-area-inset-top)); left: 27%; transform: translateX(-50%); background: #322b26; font-size: 15px; padding: 9px 16px; border-radius: 8px; white-space: nowrap; }
 #msg { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; gap: 18px; align-items: center; justify-content: center; padding: 28px; text-align: center; background: #14110f; font-size: 21px; } #again { background: var(--c); color: #14110f; font-weight: 700; padding: 13px 24px; border-radius: 8px; }
 @media (orientation: portrait) {
-  #base { top: 70%; } #start { left: 50%; } #buttons { flex: 1.25; }
+  #base { top: 70%; } #start, #mode { left: 50%; } #buttons { flex: 1.25; }
   #attack { width: 34vw; left: 54%; top: 72%; } #spin { width: 22vw; left: 26%; top: 46%; } #dodge { width: 22vw; left: 76%; top: 46%; }
 }

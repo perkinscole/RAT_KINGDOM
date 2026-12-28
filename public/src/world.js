@@ -1,16 +1,16 @@
-// The town square, built from code: houses, fountain, stalls, torches, sewers and alleys.
+// Light and sky shared by every level, building parts, and the town square level.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seeded } from './util.js';
 
-export const ARENA = { x: 16.5, z: 11.5 };
+
 // Where rats come from: alleys (they run in) and sewers (they jump out).
-export const ALLEYS = [
+const ALLEYS = [
   { x: -9.5, z: -17, ix: -9.5, iz: -10.5 }, { x: 9.5, z: -17, ix: 9.5, iz: -10.5 },
   { x: -25, z: 1, ix: -15, iz: 1 }, { x: 25, z: 1, ix: 15, iz: 1 },
 ];
-export const SEWERS = [{ x: -12, z: -6.5 }, { x: 12.5, z: 7 }, { x: -11, z: 8 }, { x: 12, z: -7 }];
-export const OBSTACLES = [
+const SEWERS = [{ x: -12, z: -6.5 }, { x: 12.5, z: 7 }, { x: -11, z: 8 }, { x: 12, z: -7 }];
+const OBSTACLES = [
   { x: 0, z: -1, r: 2.35 }, { x: -5.3, z: -10.2, r: 1.5 }, { x: 5.3, z: -10.2, r: 1.5 }, { x: 8.2, z: 5.6, r: 1.3 }, { x: -7.2, z: 5.2, r: 1 },
 ];
 
@@ -38,7 +38,7 @@ function cobbles() {
 }
 
 // Collects coloured shapes and merges them into one mesh.
-class Kit {
+export class Kit {
   constructor() { this.list = []; this.stack = [new THREE.Matrix4()]; }
   at(x, y, z, ry, fn) { const m = new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z); this.stack.push(this.stack.at(-1).clone().multiply(m)); fn(); this.stack.pop(); }
   add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
@@ -53,13 +53,13 @@ class Kit {
   mesh(mat) { const m = new THREE.Mesh(mergeGeometries(this.list), mat); m.castShadow = m.receiveShadow = true; return m; }
 }
 
-function gable(w, h, d) { // triangular prism, ridge along x
+export function gable(w, h, d) { // triangular prism, ridge along x
   const p = [-w / 2, 0, d / 2, w / 2, 0, d / 2, w / 2, h, 0, -w / 2, 0, d / 2, w / 2, h, 0, -w / 2, h, 0, w / 2, 0, -d / 2, -w / 2, 0, -d / 2, -w / 2, h, 0, w / 2, 0, -d / 2, -w / 2, h, 0, w / 2, h, 0,
     -w / 2, 0, -d / 2, -w / 2, 0, d / 2, -w / 2, h, 0, w / 2, 0, d / 2, w / 2, 0, -d / 2, w / 2, h, 0];
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g;
 }
 
-function house(k, glow, R, w, d, floors) {
+export function house(k, glow, R, w, d, floors) {
   const wood = '#3b2618', plaster = ['#b5a688', '#a8977a', '#9c9179', '#ab8f72'][(R() * 4) | 0], roof = ['#5a2c22', '#3f3a40', '#4a3326'][(R() * 3) | 0];
   k.box(w, 0.9, d, '#5b5a57', 0, 0.45, 0);
   let y = 0.9, ww = w, dd = d;
@@ -84,13 +84,50 @@ function house(k, glow, R, w, d, floors) {
   k.box(0.75, 2.2, 0.75, '#55504b', ww * (R() < 0.5 ? 0.28 : -0.28), y + rh * 0.75, -0.5);
 }
 
-const barrel = (k, x, z, lying) => { const a = lying ? Math.PI / 2 : 0, y = lying ? 0.42 : 0.5; k.cyl(0.4, 0.4, 1, 10, '#5d3d22', x, y, z, a, 0, 0); if (!lying) for (const h of [0.2, 0.8]) k.cyl(0.425, 0.425, 0.07, 10, '#2b2b2e', x, h, z); };
-const crate = (k, x, y, z, s, ry) => { k.box(s, s, s, '#6b4a2a', x, y + s / 2, z, 0, ry, 0); k.box(s * 1.04, s * 0.12, s * 1.04, '#472f19', x, y + s * 0.94, z, 0, ry, 0); k.box(s * 1.04, s * 0.12, s * 1.04, '#472f19', x, y + s * 0.06, z, 0, ry, 0); };
+export const barrel = (k, x, z, lying) => { const a = lying ? Math.PI / 2 : 0, y = lying ? 0.42 : 0.5; k.cyl(0.4, 0.4, 1, 10, '#5d3d22', x, y, z, a, 0, 0); if (!lying) for (const h of [0.2, 0.8]) k.cyl(0.425, 0.425, 0.07, 10, '#2b2b2e', x, h, z); };
+export const crate = (k, x, y, z, s, ry) => { k.box(s, s, s, '#6b4a2a', x, y + s / 2, z, 0, ry, 0); k.box(s * 1.04, s * 0.12, s * 1.04, '#472f19', x, y + s * 0.94, z, 0, ry, 0); k.box(s * 1.04, s * 0.12, s * 1.04, '#472f19', x, y + s * 0.06, z, 0, ry, 0); };
 
+const CLEAN = new THREE.Color(0x1c3440), FOUL = new THREE.Color(0x6a0306);
+const IRON = new THREE.MeshStandardMaterial({ color: 0x25262a, roughness: 0.6, flatShading: true });
+export function brazier(x, z) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.12, 1.3, 7), IRON); post.position.set(x, 0.65, z); post.castShadow = true; return post; }
+
+// Holds the lights and the current level. Four fire lights are shared and follow the camera,
+// because every extra light makes every surface slower to draw.
 export class World {
   constructor(scene, gore) {
-    this.scene = scene; this.t = 0; const R = seeded(21);
-    scene.fog = new THREE.Fog(0x10151d, 38, 130); scene.background = new THREE.Color(0x10151d);
+    this.scene = scene; this.gore = gore; this.t = 0; this.levels = {};
+    scene.fog = new THREE.Fog(0, 38, 130); scene.background = new THREE.Color();
+    scene.add(this.hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1));
+    const sun = this.sun = new THREE.DirectionalLight(0xffffff, 2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 20, bottom: -20, near: 5, far: 70 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; scene.add(sun, sun.target);
+    this.lights = Array.from({ length: 4 }, () => { const l = new THREE.PointLight(0xff8a3c, 60, 17, 1.7); scene.add(l); return l; });
+    const cone = new THREE.ConeGeometry(0.24, 0.8, 6).translate(0, 0.35, 0);
+    this.flames = [0xff5a14, 0xffc04a].map((c) => { const m = new THREE.InstancedMesh(cone, new THREE.MeshBasicMaterial({ color: c, fog: false }), 64); m.frustumCulled = false; m.count = 0; scene.add(m); return m; });
+    this.m = new THREE.Matrix4();
+  }
+  use(name, make) {
+    if (this.name === name) return this.level; const lv = this.levels[name] ??= make(this.gore); this.name = name;
+    this.level?.group.removeFromParent(); this.level = lv; this.scene.add(lv.group); this.gore.setField(lv.field); this.mood(lv.sky); this.x = this.z = undefined; return lv;
+  }
+  mood(k) { this.scene.fog.color.set(k.back); this.scene.fog.near = k.near; this.scene.fog.far = k.far; this.scene.background.set(k.back); this.hemi.color.set(k.top); this.hemi.groundColor.set(k.low); this.hemi.intensity = k.fill; this.sun.color.set(k.sun); this.sun.intensity = k.power; }
+  update(dt, game, x, z) {
+    this.t += dt; const lv = this.level, sx = Math.round(x), sz = Math.round(z);
+    if (sx !== this.x || sz !== this.z) { this.x = sx; this.z = sz; this.sun.position.set(sx - 14, 26, sz + 12); this.sun.target.position.set(sx, 0, sz); } // whole metres, so shadows do not crawl
+    const near = lv.fires.filter((f) => !f.off).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
+    this.lights.forEach((l, i) => { const f = near[i]; if (!f) { l.intensity = 0; return; } const s = f.s || 1, n = Math.sin(this.t * 11 + f.x) * 0.5 + Math.sin(this.t * 17.3 + f.z * 2) * 0.5; l.position.set(f.x + (f.lx || 0), f.y + 1.1 * s, f.z + (f.lz ?? 0.6)); l.intensity = (60 + n * 13) * Math.min(3, s); l.distance = 15 + s * 3; });
+    let c = 0; for (const f of near) { if (c >= 64) break; const s = f.s || 1, n = Math.sin(this.t * 11 + f.x * 3) * 0.5 + Math.sin(this.t * 17.3 + f.z * 2 + f.x) * 0.5; this.flames.forEach((m, i) => { const k = s * (i ? 0.55 : 1); m.setMatrixAt(c, this.m.makeScale(k * (1 + n * 0.1), k * (1.1 + n * 0.25), k * (1 - n * 0.1)).setPosition(f.x, f.y, f.z + i * 0.02)); }); c++; }
+    for (const m of this.flames) { m.count = c; m.instanceMatrix.needsUpdate = true; }
+    lv.update(dt, game);
+  }
+}
+
+export class Square {
+  constructor(gore) {
+    const scene = this.group = new THREE.Group(), R = seeded(21); this.t = 0;
+    Object.assign(this, { name: 'The Square', field: { x: 0, z: 0, w: 52, h: 52 }, bounds: { x0: -16.5, x1: 16.5, z0: -11.5, z1: 11.5 }, view: { x0: -9, x1: 9, z0: -5, z1: 5 }, start: { x: 0, z: 3.6 }, obstacles: OBSTACLES, alleys: ALLEYS, sewers: SEWERS,
+      kegs: [[-13, 0.5], [13, 1.5], [-3.6, 8.4], [4, 8.6], [-3.6, -7.6], [3.9, -7.8], [-12.6, 5], [13.2, -3.6]], doors: [{ x: -15, z: -12.6 }, { x: -4.2, z: -12.8 }, { x: 3.8, z: -12.8 }, { x: 15, z: -12.6 }],
+      fires: [[-15.8, -8.2], [15.6, -8.4], [-16.2, 10.6], [16.2, 9.6]].map(([x, z]) => ({ x, z, y: 1.25 })),
+      sky: { back: 0x10151d, near: 38, far: 130, top: 0x8fa6cc, low: 0x2f2a28, fill: 1.25, sun: 0xb9ccff, power: 2.1 } });
     const [map, bump] = cobbles();
     const gm = new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 2.2, roughness: 0.88 }); gore.ground.apply(gm);
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(110, 110).rotateX(-Math.PI / 2), gm); ground.receiveShadow = true; scene.add(ground);
@@ -125,25 +162,11 @@ export class World {
     const gmesh = glow.mesh(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); gmesh.castShadow = false; scene.add(gmesh);
     this.water = new THREE.Mesh(new THREE.CircleGeometry(2.2, 20).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1c3440, roughness: 0.08, metalness: 0.2 })); this.water.position.set(0, 0.8, -1); scene.add(this.water);
 
-    // Light: a cold moon, and warm braziers in the corners.
-    scene.add(new THREE.HemisphereLight(0x8fa6cc, 0x2f2a28, 1.25));
-    const moon = new THREE.DirectionalLight(0xb9ccff, 2.1); moon.position.set(-14, 26, 12); moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048);
-    Object.assign(moon.shadow.camera, { left: -24, right: 24, top: 20, bottom: -20, near: 5, far: 70 }); moon.shadow.bias = -0.0006; moon.shadow.normalBias = 0.03; scene.add(moon);
     const disc = new THREE.Mesh(new THREE.CircleGeometry(5, 32), new THREE.MeshBasicMaterial({ color: 0xe8e6d2, fog: false })); disc.position.set(-24, 34, -80); scene.add(disc);
-    this.fires = [];
-    const flame = new THREE.ConeGeometry(0.24, 0.8, 6).translate(0, 0.35, 0), iron = new THREE.MeshStandardMaterial({ color: 0x25262a, roughness: 0.6, flatShading: true });
-    for (const [x, z] of [[-15.8, -8.2], [15.6, -8.4], [-16.2, 10.6], [16.2, 9.6]]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.12, 1.3, 7), iron); post.position.set(x, 0.65, z); post.castShadow = true; scene.add(post);
-      const l = new THREE.PointLight(0xff8a3c, 60, 17, 1.7); l.position.set(x * 0.96, 2.4, z * 0.94); scene.add(l);
-      const f = [0xff5a14, 0xffc04a].map((c, i) => { const m = new THREE.Mesh(flame, new THREE.MeshBasicMaterial({ color: c, fog: false })); m.position.set(x, 1.25, z); m.userData.s = i ? 0.55 : 1; scene.add(m); return m; });
-      this.fires.push({ l, f, p: R() * 9 });
-    }
+    for (const f of this.fires) scene.add(brazier(f.x, f.z));
   }
-  update(dt, wave) {
-    this.t += dt;
-    for (const f of this.fires) { const n = Math.sin(this.t * 11 + f.p) * 0.5 + Math.sin(this.t * 17.3 + f.p * 2) * 0.5; f.l.intensity = 60 + n * 13; for (const m of f.f) m.scale.set(m.userData.s * (1 + n * 0.1), m.userData.s * (1.1 + n * 0.25), m.userData.s * (1 - n * 0.1)); }
+  update(dt, game) {
     // The fountain runs redder every wave.
-    this.water.material.color.lerpColors(new THREE.Color(0x1c3440), new THREE.Color(0x6a0306), Math.min(1, Math.max(0, wave - 1) / 6));
-    this.water.position.y = 0.8 + Math.sin(this.t * 1.4) * 0.015;
+    this.t += dt; this.water.material.color.lerpColors(CLEAN, FOUL, Math.min(1, Math.max(0, game.wave - 1) / 6)); this.water.position.y = 0.8 + Math.sin(this.t * 1.4) * 0.015;
   }
 }

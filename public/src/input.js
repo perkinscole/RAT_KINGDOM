@@ -47,11 +47,11 @@ class Keyboard {
 
 // Presses arrive as running counts, so a tap that starts and ends between two frames is never lost.
 export class PhonePad {
-  constructor(id, send) { this.kind = 'phone'; this.id = 'phone' + id; this.label = 'Phone'; this.patience = 25; this.send = send; this.open = true; this.heard = performance.now(); this.s = { x: 0, y: 0, a: 0, h: 0, an: 0, hn: 0, dn: 0, sn: 0 }; this.seen = null; this.starts = 0; this.last = ''; }
+  constructor(id, send) { this.kind = 'phone'; this.id = 'phone' + id; this.label = 'Phone'; this.patience = 25; this.send = send; this.open = true; this.heard = performance.now(); this.s = { x: 0, y: 0, a: 0, h: 0, an: 0, hn: 0, dn: 0, sn: 0, mn: 0 }; this.seen = null; this.starts = 0; this.picks = 0; this.last = ''; }
   receive(m) {
     const n = (v) => (Number.isFinite(v) ? v : 0); this.heard = performance.now();
-    const s = { x: n(m.x), y: n(m.y), a: m.a ? 1 : 0, h: m.h ? 1 : 0, an: n(m.an), hn: n(m.hn), dn: n(m.dn), sn: n(m.sn) }, l = Math.hypot(s.x, s.y); if (l > 1) { s.x /= l; s.y /= l; }
-    if (!this.seen) this.seen = { ...s }; if (s.sn !== this.seen.sn) { this.starts++; this.seen.sn = s.sn; } this.s = s;
+    const s = { x: n(m.x), y: n(m.y), a: m.a ? 1 : 0, h: m.h ? 1 : 0, an: n(m.an), hn: n(m.hn), dn: n(m.dn), sn: n(m.sn), mn: n(m.mn) }, l = Math.hypot(s.x, s.y); if (l > 1) { s.x /= l; s.y /= l; }
+    if (!this.seen) this.seen = { ...s }; if (s.sn !== this.seen.sn) { this.starts++; this.seen.sn = s.sn; } if (s.mn !== this.seen.mn) { this.picks++; this.seen.mn = s.mn; } this.s = s;
   }
   // A page that reloads starts counting from zero again.
   rejoin() { this.open = true; this.heard = performance.now(); this.seen = null; this.last = ''; this.s = { ...this.s, x: 0, y: 0, a: 0, h: 0 }; }
@@ -76,10 +76,14 @@ export class Bot {
     const to = (o) => { const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz) || 1; return { mx: dx / d, mz: dz / d, d }; };
     const fallen = game.players.find((q) => q.down && !q.dead);
     if (fallen) { const v = to(fallen); return v.d > 1.3 ? { ...idle, mx: v.mx, mz: v.mz, attack: this.t % 0.6 < 0.3 } : { ...idle, attack: this.t % 0.6 < 0.3 }; }
-    let best = null, bd = 1e9;
-    for (const r of game.rats) { const d = Math.hypot(r.x - p.x, r.z - p.z); if (d < bd && r.state !== 'latched') { bd = d; best = r; } }
+    const g = game.guide; if (g?.hit && !g.hit.broken && p.i % 2 === 0) { const v = to(g.hit); return { ...idle, mx: v.mx, mz: v.mz, aim: Math.atan2(v.mx, v.mz), attack: v.d < 3 }; }
+    let best = null, bd = 1e9, bs = 1e9;
+    for (const r of game.rats) { const d = Math.hypot(r.x - p.x, r.z - p.z), s = d - (r.tgt?.isFolk ? 4 : 0); if (s < bs && r.state !== 'latched') { bs = s; bd = d; best = r; } }
     const cheese = p.hp < p.maxHp && game.pickups.find((c) => Math.hypot(c.x - p.x, c.z - p.z) < 9);
     if (cheese) { const v = to(cheese); return { ...idle, mx: v.mx, mz: v.mz, attack: bd < 2.2 }; }
+    // Get out from under anything big that is about to land.
+    const big = game.rats.find((r) => r.type === 'monster' && r.state === 'windup' && r.t > 0.15 && Math.hypot(r.x - p.x, r.z - p.z) < 4.6 * Math.max(1, r.scale * 0.7)); if (big) { const v = to(big); return { ...idle, mx: -v.mx + v.mz * 0.5, mz: -v.mz - v.mx * 0.5, dodge: v.d < 3 && p.i % 2 === 0 }; }
+    if (!best && g) { const v = to(g); if (v.d > 2) return { ...idle, mx: v.mx, mz: v.mz }; }
     if (!best) return { ...idle, dodge: p.latched > 0 && this.t % 1 < dt };
     const v = to(best), orbit = Math.sin(this.t * 0.7 + p.i * 2) * 0.8;
     const s = bd > 2 ? 1 : -0.35;
@@ -115,7 +119,7 @@ export class Input {
     for (const g of navigator.getGamepads()) {
       if (!g) continue;
       if (!this.pads.has(g.index)) this.pads.set(g.index, new Pad(g.index));
-      if (g.buttons.some((b) => b.pressed)) { out.push(this.pads.get(g.index)); }
+      if (g.buttons.some((b, i) => b.pressed && (i < 12 || i > 15))) { out.push(this.pads.get(g.index)); }
     }
     for (const p of this.phones.values()) if (p.open) out.push(p);
     if (pressed.has('Mouse') || pressed.has('Space') || pressed.has('KeyJ')) out.push(this.keyboards[0]);
@@ -123,5 +127,11 @@ export class Input {
     return out;
   }
   phoneStart() { let hit = false; for (const p of this.phones.values()) { if (p.starts) hit = true; p.starts = 0; } return hit; }
+  // Left or right in the lobby, from anyone: -1, 0 or 1.
+  choose() {
+    let d = (pressed.has('ArrowRight') || pressed.has('KeyD') ? 1 : 0) - (pressed.has('ArrowLeft') || pressed.has('KeyA') ? 1 : 0), push = 0; for (const g of navigator.getGamepads()) if (g) push ||= g.axes[0] > 0.6 || g.buttons[15]?.pressed ? 1 : g.axes[0] < -0.6 || g.buttons[14]?.pressed ? -1 : 0;
+    if (push && !this.pushed) d = push; this.pushed = push; return d;
+  }
+  phonePick() { let n = 0; for (const p of this.phones.values()) { n += p.picks; p.picks = 0; } return n; }
   endFrame() { pressed.clear(); this.anyPress = false; }
 }

@@ -31,12 +31,12 @@ export class Phones {
     }
   }
   // Tells each phone what to show. Only changes are sent.
-  update(game, mode, paused) {
+  update(game, mode, paused, kind) {
     for (const [id, ph] of this.input.phones) {
       const p = game.players.find((q) => q.input === ph);
       if (!p && !ph.open) { this.input.phones.delete(id); continue; }
       if (!ph.open) continue;
-      ph.show(p ? { t: 'me', name: p.info.name, color: p.info.css, hp: Math.max(0, p.hp), max: p.maxHp, down: p.down, dead: p.dead, ready: p.heavyCd <= 0, latched: p.latched > 0, mode: paused ? 'paused' : mode } : { t: 'wait', full: game.players.length >= 4 });
+      ph.show(p ? { t: 'me', name: p.info.name, color: p.info.css, hp: Math.max(0, p.hp), max: p.maxHp, down: p.down, dead: p.dead, ready: p.heavyCd <= 0, latched: p.latched > 0, kind, won: game.phase === 'won', mode: paused ? 'paused' : mode } : { t: 'wait', full: game.players.length >= 4 });
     }
   }
 }

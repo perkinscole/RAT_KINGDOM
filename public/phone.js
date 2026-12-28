@@ -5,7 +5,7 @@ const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) =
 // The id lets a phone that went to sleep come back as the same knight.
 let id; try { id = localStorage.ratPhone ||= newId(); } catch { id = newId(); }
 
-const s = { x: 0, y: 0, a: 0, h: 0, an: 0, hn: 0, dn: 0, sn: 0 };
+const s = { x: 0, y: 0, a: 0, h: 0, an: 0, hn: 0, dn: 0, sn: 0, mn: 0 };
 let ws, dirty = false, lastSent = 0, stopped = false, retry = 0, me = null;
 
 const WORDS = {
@@ -24,13 +24,14 @@ function receive(m) {
   if (m.t === 'bye') { stopped = true; message(WORDS[m.reason] || WORDS.bad, m.reason === 'full' || m.reason === 'moved'); return; }
   if (m.t === 'buzz') { navigator.vibrate?.(m.ms); return; }
   if (m.t === 'nogame') { message('The game is not open. It will connect when it is.'); return; }
-  if (m.t === 'wait') { me = null; $('start').hidden = $('pad').hidden = true; message(m.full ? 'All four knights are taken. You are next.' : 'Waiting for the lobby.'); return; }
+  if (m.t === 'wait') { me = null; $('start').hidden = $('mode').hidden = $('pad').hidden = true; message(m.full ? 'All four knights are taken. You are next.' : 'Waiting for the lobby.'); return; }
   if (m.t !== 'me') return;
   me = m; message(''); $('pad').hidden = false; document.documentElement.style.setProperty('--c', m.color); $('name').textContent = m.name;
   $('hearts').innerHTML = Array.from({ length: m.max }, (_, i) => `<i style="--f:${Math.max(0, Math.min(1, m.hp - i)) * 100}%"></i>`).join('');
   $('spin').classList.toggle('ready', m.ready); $('dodge').classList.toggle('now', m.latched && !m.down);
-  const play = m.mode === 'play'; $('note').textContent = !play ? '' : m.dead ? 'Dead until the next wave' : m.down ? 'You are down. Call for help!' : m.latched ? 'Dodge! Baby on board' : '';
-  $('start').hidden = play; $('start').textContent = { lobby: 'Start the fight', over: 'Go again', paused: 'Carry on' }[m.mode] || 'Start';
+  const play = m.mode === 'play'; $('note').textContent = !play ? '' : m.dead ? 'Dead for now. Well done.' : m.down ? 'You are down. Call for help!' : m.latched ? 'Dodge! Baby on board' : '';
+  $('start').hidden = play; $('start').textContent = { lobby: 'Start the fight', over: m.kind === 'story' && !m.won ? 'Try again' : 'Go again', paused: 'Carry on' }[m.mode] || 'Start';
+  $('mode').hidden = m.mode !== 'lobby'; $('mode').textContent = `Mode: ${m.kind === 'story' ? 'Story' : 'Horde'}. Tap to change`;
 }
 const send = () => { if (ws?.readyState === 1) { ws.send(JSON.stringify(s)); lastSent = performance.now(); dirty = false; } };
 (function loop() { if (dirty) send(); requestAnimationFrame(loop); })();
@@ -56,6 +57,7 @@ for (const b of document.querySelectorAll('[data-b]')) {
   b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); b.classList.add('on'); s[k + 'n']++; if (k in s) s[k] = 1; send(); navigator.vibrate?.(8); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, off);
 }
+$('mode').addEventListener('click', () => { s.mn++; send(); });
 $('start').addEventListener('click', () => { s.sn++; send(); });
 $('again').addEventListener('click', () => { message('Connecting'); connect(); });
 function release() { letGo(); s.a = s.h = 0; document.querySelectorAll('.on').forEach((b) => b.classList.remove('on')); }

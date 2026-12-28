@@ -1,6 +1,9 @@
 # Rat Kingdom
 
-Couch co-op rat slaughter for one to four knights on one screen. It runs in a browser from your own computer. One arena so far, with endless waves.
+Couch co-op rat slaughter for one to four knights on one screen. It runs in a browser from your own computer.
+
+- **Story:** chapter one, The Outskirts. Save the turnip farmers, guard a nervous carpenter, get people out of a burning barn, and find out what ate the chapel bell. Falling sends you back to the start of the current stretch, not the whole chapter. Chapters two onwards are not built yet.
+- **Horde:** hold the town square against endless waves.
 
 ## Play
 
@@ -16,7 +19,7 @@ You need [Node.js](https://nodejs.org) 18 or newer. There is nothing else to ins
 | Keyboard + mouse | WASD | Left click or J | Right click or K | Space |
 | Second keyboard player | Arrows | `,` | `.` | `/` |
 
-`Enter` or Start begins. In the lobby, `B` adds a bot and `Backspace` removes the last player. `Esc` pauses, `M` mutes.
+`Enter` or Start begins. In the lobby, left and right change the mode (phones have a button for it), `B` adds a bot and `Backspace` removes the last player. `Esc` pauses, `M` mutes.
 
 Stand next to a fallen knight to revive them. Dodge to shake off babies. Hit a red keg, then leave.
 
@@ -41,11 +44,13 @@ Included here: `public/assets/knight.glb`, cut down from the [Quaternius](https:
 
 | File in `public/src` | What it does |
 |---|---|
-| `game.js` | Rules: knights, rats, waves, pickups. Tune the `RATS` table to change difficulty |
+| `game.js` | Rules: knights, rats, townspeople, waves, pickups. Tune the `RATS` table to change difficulty |
 | `rats.js` | Draws the horde, and cuts rats in half |
 | `gore.js` | Blood, body parts, stains, lens splatter |
-| `knight.js` | Knight armour and animation |
-| `world.js` | The town square |
+| `story.js` | Story mode. Each stretch of road is a script you can read top to bottom, dialogue included |
+| `outskirts.js` | The scenery of chapter one |
+| `body.js`, `knight.js`, `folk.js` | The shared animated body, knight armour, and townspeople's clothes and names |
+| `world.js` | Lights, building parts, and the town square |
 | `input.js` | Controllers, keyboard, bots |
 | `phones.js` | The QR code, and messages from phones. The other end is `public/phone.js`, and `relay.js` sits between them |
 | `audio.js`, `hud.js`, `main.js` | Sound, on-screen display, startup and menus |

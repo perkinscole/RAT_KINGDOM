@@ -2,10 +2,9 @@
 import * as THREE from 'three';
 import { rand, pick, clamp } from './util.js';
 
-const FIELD = 52;           // metres of ground that can hold blood
-const RT = 2048;
+const PIXELS = 39;          // stain detail, per metre of ground
 const DROPS = 2600;
-const GRID = 104;           // coarse copy on the CPU, to know who is standing in blood
+const CELL = 0.5;           // coarse copy on the CPU, to know who is standing in blood
 
 const smooth = (g, pts) => { g.beginPath(); const n = pts.length; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; if (i) g.quadraticCurveTo(a[0], a[1], mx, my); else g.moveTo(mx, my); } const a = pts[0], b = pts[1]; g.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); g.fill(); };
 
@@ -30,8 +29,7 @@ function splatAtlas() {
 class Ground {
   constructor(renderer) {
     this.renderer = renderer;
-    this.target = new THREE.WebGLRenderTarget(RT, RT, { type: THREE.UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-    this.target.texture.anisotropy = 8;
+    this.tex = { value: null }; this.area = { value: new THREE.Vector4() }; this.texel = { value: new THREE.Vector2() };
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1);
     this.max = 512; this.n = 0;
     const g = new THREE.InstancedBufferGeometry(); g.index = new THREE.PlaneGeometry(1, 1).index; g.attributes = { ...new THREE.PlaneGeometry(1, 1).attributes };
@@ -39,27 +37,31 @@ class Ground {
     g.setAttribute('iA', this.a); g.setAttribute('iB', this.b);
     this.geo = g;
     const m = new THREE.ShaderMaterial({
-      uniforms: { atlas: { value: splatAtlas() } }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
-      vertexShader: `attribute vec4 iA; attribute vec4 iB; varying vec2 vUv; varying float vK;
+      uniforms: { atlas: { value: splatAtlas() }, area: this.area }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+      vertexShader: `uniform vec4 area; attribute vec4 iA; attribute vec4 iB; varying vec2 vUv; varying float vK;
         void main() { float c = cos(iB.y), s = sin(iB.y); vec2 p = position.xy * iA.zw; p = vec2(c * p.x - s * p.y, s * p.x + c * p.y) + iA.xy;
           vec2 cell = vec2(mod(iB.x, 4.0), 1.0 - floor(iB.x / 4.0)); vUv = (uv * 0.98 + 0.01 + cell) / vec2(4.0, 2.0); vK = iB.z;
-          gl_Position = vec4(p / ${(FIELD / 2).toFixed(1)}, 0.0, 1.0); }`,
+          gl_Position = vec4((p - vec2(area.x, -area.y)) / area.zw * 2.0, 0.0, 1.0); }`,
       fragmentShader: 'uniform sampler2D atlas; varying vec2 vUv; varying float vK; void main() { gl_FragColor = vec4(texture2D(atlas, vUv).a * vK, 0.0, 0.0, 0.0); }',
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false;
     this.scene = new THREE.Scene(); this.scene.add(this.mesh);
-    this.grid = new Float32Array(GRID * GRID);
-    this.clear();
   }
+  // Which patch of the world can hold stains: centre and size in metres.
+  setField({ x, z, w, h }) {
+    this.target?.dispose(); this.f = { x, z, w, h, nx: Math.ceil(w / CELL), nz: Math.ceil(h / CELL) }; const W = Math.min(4096, Math.round(w * PIXELS)), H = Math.min(4096, Math.round(h * PIXELS));
+    this.target = new THREE.WebGLRenderTarget(W, H, { type: THREE.UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.target.texture.anisotropy = 8;
+    this.tex.value = this.target.texture; this.area.value.set(x, z, w, h); this.texel.value.set(1 / W, 1 / H); this.grid = new Float32Array(this.f.nx * this.f.nz); this.clear();
+  }
+  cell(x, z) { const f = this.f, i = Math.floor((x - f.x + f.w / 2) / CELL), j = Math.floor((z - f.z + f.h / 2) / CELL); return i >= 0 && j >= 0 && i < f.nx && j < f.nz ? j * f.nx + i : -1; }
   clear() { const r = this.renderer, old = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(); r.setRenderTarget(this.target); r.setClearColor(0, 0); r.clear(); r.setRenderTarget(null); r.setClearColor(old, a); this.grid.fill(0); this.n = 0; }
   // angle: 0 points the stamp along +x. World z runs down the texture.
   stamp(x, z, w, h, cell, angle, k) {
     if (this.n >= this.max) return;
     const i = this.n++; this.a.setXYZW(i, x, -z, w, h); this.b.setXYZW(i, cell, -angle, k, 0);
-    const gx = ((x / FIELD + 0.5) * GRID) | 0, gz = ((z / FIELD + 0.5) * GRID) | 0;
-    if (w > 0.4 && gx >= 0 && gz >= 0 && gx < GRID && gz < GRID) this.grid[gz * GRID + gx] += w * w * k * 0.5;
+    const c = w > 0.4 ? this.cell(x, z) : -1; if (c >= 0) this.grid[c] += w * w * k * 0.5;
   }
-  wet(x, z) { return this.grid[(((z / FIELD + 0.5) * GRID) | 0) * GRID + (((x / FIELD + 0.5) * GRID) | 0)] || 0; }
+  wet(x, z) { const c = this.cell(x, z); return c < 0 ? 0 : this.grid[c]; }
   flush() {
     if (!this.n) return;
     this.geo.instanceCount = this.n; this.a.needsUpdate = this.b.needsUpdate = true;
@@ -68,16 +70,16 @@ class Ground {
   // Adds wet, shiny blood to any flat ground material.
   apply(material) {
     material.onBeforeCompile = (s) => {
-      s.uniforms.bloodTex = { value: this.target.texture };
+      s.uniforms.bloodTex = this.tex; s.uniforms.bloodArea = this.area; s.uniforms.bloodTexel = this.texel;
       s.vertexShader = 'varying vec3 vWorldB;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvWorldB = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      s.fragmentShader = `uniform sampler2D bloodTex; varying vec3 vWorldB;
-        float bloodAt(vec2 o) { return texture2D(bloodTex, vec2(vWorldB.x, -vWorldB.z) / ${FIELD.toFixed(1)} + 0.5 + o).r; }\n` + s.fragmentShader
+      s.fragmentShader = `uniform sampler2D bloodTex; uniform vec4 bloodArea; uniform vec2 bloodTexel; varying vec3 vWorldB;
+        float bloodAt(vec2 o) { return texture2D(bloodTex, vec2(vWorldB.x - bloodArea.x, bloodArea.y - vWorldB.z) / bloodArea.zw + 0.5 + o).r; }\n` + s.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
-          float bl = bloodAt(vec2(0.0)); float wet = smoothstep(0.1, 0.3, bl); float thick = smoothstep(0.3, 1.0, bl);
+          vec2 bin = step(abs(vec2(vWorldB.x - bloodArea.x, vWorldB.z - bloodArea.y)), bloodArea.zw * 0.5); float bl = bloodAt(vec2(0.0)) * bin.x * bin.y; float wet = smoothstep(0.1, 0.3, bl); float thick = smoothstep(0.3, 1.0, bl);
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.25, 0.003, 0.006), vec3(0.09, 0.0, 0.002), thick), wet * 0.95);`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.18, wet);')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-          { float e = 1.0 / ${RT.toFixed(1)}; vec2 gr = vec2(bloodAt(vec2(e, 0.0)) - bloodAt(vec2(-e, 0.0)), bloodAt(vec2(0.0, e)) - bloodAt(vec2(0.0, -e)));
+          { vec2 ex = vec2(bloodTexel.x, 0.0), ey = vec2(0.0, bloodTexel.y); vec2 gr = vec2(bloodAt(ex) - bloodAt(-ex), bloodAt(ey) - bloodAt(-ey));
             vec3 up = normalize((viewMatrix * vec4(-gr.x * 0.9, 1.0, gr.y * 0.9, 0.0)).xyz); normal = normalize(mix(normal, up, wet * 0.85)); }`);
     };
   }
@@ -145,6 +147,7 @@ export class Gore {
     this.jets = [];
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.a = new THREE.Vector3(); this.b = new THREE.Vector3(); this.c = new THREE.Vector3(); this.up = new THREE.Vector3(0, 1, 0);
   }
+  setField(f) { this.ground.setField(f); }
   reset() { this.ground.clear(); this.lens.clear(); this.s.fill(0); this.jets.length = 0; for (const k of Object.values(this.kinds)) k.list.length = 0; }
   drop(x, y, z, vx, vy, vz, size) { const i = this.head; this.head = (i + 1) % DROPS; this.p.set([x, y, z], i * 3); this.v.set([vx, vy, vz], i * 3); this.s[i] = size; }
   // A spray of n drops heading along (dx, dz).
