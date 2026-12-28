@@ -4,10 +4,10 @@
 import * as THREE from 'three';
 import { seeded, clamp, lerp } from './util.js';
 
-const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+export const V = (x, y, z) => new THREE.Vector3(x, y, z);
+export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const hash = (x, y, z) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-function noise(x, y, z) {
+export function noise(x, y, z) {
   const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = x - i, g = y - j, h = z - k, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), w = h * h * (3 - 2 * h);
   const row = (b, c) => lerp(hash(i, b, c), hash(i + 1, b, c), u);
   return lerp(lerp(row(j, k), row(j + 1, k), v), lerp(row(j, k + 1), row(j + 1, k + 1), v), w) * 2 - 1;
@@ -23,36 +23,39 @@ const BONES = [
   ...[[48.5, -61], [43, -93], [30, -122], [27, -154], [25, -186.5], [28, -218], [30, -240]].slice(0, 6).map(([y, z], i, a) => { const n = a[i + 1] || [30, -240]; return [`c_tail_0${i}x`, [0, y, z], [0, n[0], n[1]], 6 - i * 0.7]; }),
   ['jaw'], ['belly'],
 ];
-export const BONE_NAMES = BONES.map((b) => b[0]);
+// A skeleton a sculpture can hang on. `alias` lets the shared parts below use the rat's names for a man's bones.
+export const makeRig = (bones, alias = {}) => { const id = Object.fromEntries(bones.map((b, i) => [b[0], i])); for (const a in alias) id[a] = id[alias[a]]; return { names: bones.map((b) => b[0]), id, limbs: bones.map((b, i) => [i, ...b.slice(1)]).filter((b) => b[1]) }; };
 export const HINGE = V(0, 50, 58), BELLY = V(0, 46, -6);
-const ID = Object.fromEntries(BONE_NAMES.map((n, i) => [n, i]));
+const RAT = makeRig(BONES), O = V(0, 0, 0);
+export const BONE_NAMES = RAT.names;
 const TAIL = [V(0, 52, -48), V(0, 48.5, -61), V(0, 43, -93), V(0, 30, -122), V(0, 27, -154), V(0, 25, -186), V(0, 28, -218), V(0, 33, -240)];
 
 function capsule(p, a, b, ra, rb) {
   const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], t = clamp(((p.x - a[0]) * x + (p.y - a[1]) * y + (p.z - a[2]) * z) / (x * x + y * y + z * z), 0, 1);
   return Math.hypot(p.x - a[0] - x * t, p.y - a[1] - y * t, p.z - a[2] - z * t) - lerp(ra, rb, t);
 }
-function weigh(p) {
+function weigh(q, rig = RAT, off = O) {
+  const p = off === O ? q : q.clone().sub(off), ID = rig.id;
   // Below the bite line and ahead of the hinge, it is jaw.
-  const jaw = smooth(1, -3, p.y - lerp(50, 44.5, (p.z - 58) / 40)) * smooth(56, 64, p.z) * (p.y > 14 ? 1 : 0), sag = smooth(46, 26, p.y) * smooth(-44, -26, p.z) * smooth(34, 20, p.z) * smooth(30, 20, Math.abs(p.x)) * 0.85;
-  const near = BONES.slice(0, -2).map(([, a, b, r], i) => [i, 1 / Math.max(capsule(p, a, b, r, r), 0.8) ** 3]).sort((a, b) => b[1] - a[1]).slice(0, 3), sum = near[0][1] + near[1][1] + near[2][1];
+  const jaw = smooth(1, -3, p.y - lerp(50, 44.5, (p.z - 58) / 40)) * smooth(56, 64, p.z) * (p.y > 14 ? 1 : 0), sag = off !== O ? 0 : smooth(46, 26, p.y) * smooth(-44, -26, p.z) * smooth(34, 20, p.z) * smooth(30, 20, Math.abs(p.x)) * 0.85;
+  const near = rig.limbs.map(([i, a, b, r]) => [i, 1 / Math.max(capsule(q, a, b, r, r), 0.8) ** 3]).sort((a, b) => b[1] - a[1]).slice(0, 3), sum = near[0][1] + near[1][1] + near[2][1];
   const out = near.map(([i, w]) => [i, w / sum]);
   if (p.z > 60 && p.y > 14 && Math.abs(p.x) < 28) return [[ID.headx, 1 - jaw], [ID.jaw, jaw]];
   if (sag > 0.01) return [...out.map(([i, w]) => [i, w * (1 - sag)]), [ID.belly, sag]];
   return out;
 }
 
-const C = (hex) => new THREE.Color(hex);
-const RED = C('#7d1712'), RAW = C('#a8332a'), PUS = C('#d8c25a'), BONE = C('#cdbb8c'), TOOTH = C('#c9a94c'), ROT = C('#5d4a1f'), GUM = C('#5e1420'), CLAW = C('#2a211a'), GUT = C('#b4615a');
+export const C = (hex) => new THREE.Color(hex);
+export const RED = C('#7d1712'), RAW = C('#a8332a'), PUS = C('#d8c25a'), BONE = C('#cdbb8c'), TOOTH = C('#c9a94c'), ROT = C('#5d4a1f'), GUM = C('#5e1420'), CLAW = C('#2a211a'), GUT = C('#b4615a');
 
-class Sculpt {
-  constructor(seed) { this.rnd = seeded(seed); this.blobs = []; this.holes = []; this.spots = []; this.pos = []; this.col = []; this.mat = []; this.idx = []; this.bones = []; this.w = []; }
+export class Sculpt {
+  constructor(seed, rig = RAT) { this.rnd = seeded(seed); this.rig = rig; this.off = this.head = O; this.lay = V(0, -0.15, -0.75); this.blobs = []; this.holes = []; this.spots = []; this.pos = []; this.col = []; this.mat = []; this.idx = []; this.bones = []; this.w = []; }
   r(a, b) { return a + this.rnd() * (b - a); }
   // --- flesh ---
-  ball(x, y, z, rx, ry = rx, rz = rx, k = 9) { const m = Math.max(rx, ry, rz); this.blobs.push({ k, c: [x, y, z], R: m + k, d: (p) => { const a = (p.x - x) / rx, b = (p.y - y) / ry, c = (p.z - z) / rz, l = Math.hypot(a, b, c); return l < 1e-3 ? -Math.min(rx, ry, rz) : (l * (l - 1)) / Math.hypot(a / rx, b / ry, c / rz); } }); return this; }
-  limb(a, b, ra, rb, k = 6) { const c = a.map((v, i) => (v + b[i]) / 2); this.blobs.push({ k, c, R: Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2]) + Math.max(ra, rb) + k, d: (p) => capsule(p, a, b, ra, rb) }); return this; }
-  hole(x, y, z, rx, ry = rx, rz = rx, k = 3) { const s = new Sculpt(1).ball(x, y, z, rx, ry, rz).blobs[0]; s.k = k; this.holes.push(s); return this; }
-  spot(x, y, z, r, color, wet = 0.3, soft = 0.35, rough = 0.35, glow = 0) { this.spots.push({ p: V(x, y, z), r, color: color.isColor ? color : C(color), wet, soft, rough, glow }); return this; }
+  ball(x, y, z, rx, ry = rx, rz = rx, k = 9) { x += this.off.x; y += this.off.y; z += this.off.z; const m = Math.max(rx, ry, rz); this.blobs.push({ k, c: [x, y, z], R: m + k, d: (p) => { const a = (p.x - x) / rx, b = (p.y - y) / ry, c = (p.z - z) / rz, l = Math.hypot(a, b, c); return l < 1e-3 ? -Math.min(rx, ry, rz) : (l * (l - 1)) / Math.hypot(a / rx, b / ry, c / rz); } }); return this; }
+  limb(a, b, ra, rb, k = 6) { a = a.map((v, i) => v + this.off.getComponent(i)); b = b.map((v, i) => v + this.off.getComponent(i)); const c = a.map((v, i) => (v + b[i]) / 2); this.blobs.push({ k, c, R: Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2]) + Math.max(ra, rb) + k, d: (p) => capsule(p, a, b, ra, rb) }); return this; }
+  hole(x, y, z, rx, ry = rx, rz = rx, k = 3) { const s = new Sculpt(1).ball(x + this.off.x, y + this.off.y, z + this.off.z, rx, ry, rz).blobs[0]; s.k = k; this.holes.push(s); return this; }
+  spot(x, y, z, r, color, wet = 0.3, soft = 0.35, rough = 0.35, glow = 0) { this.spots.push({ p: V(x, y, z).add(this.off), r, color: color.isColor ? color : C(color), wet, soft, rough, glow }); return this; }
   skin(p) {
     let d = 1e3;
     for (const b of this.blobs) {
@@ -71,10 +74,10 @@ class Sculpt {
   }
   // --- everything stuck on ---
   put(geo, paint, rig, wet = 0.2, glow = 0, detail = 0) {
-    const p = geo.attributes.position, base = this.pos.length / 3, v = V(), n = p.count, one = Array.isArray(rig) ? rig : rig?.isVector3 ? weigh(rig) : typeof rig === 'string' ? [[ID[rig], 1]] : null;
+    const p = geo.attributes.position, base = this.pos.length / 3, v = V(), n = p.count, ID = this.rig.id, one = Array.isArray(rig) ? rig : rig?.isVector3 ? weigh(rig.clone().add(this.off), this.rig, this.head) : typeof rig === 'string' ? [[ID[rig], 1]] : null;
     for (let i = 0; i < n; i++) {
-      v.fromBufferAttribute(p, i); const c = typeof paint === 'function' ? paint(v, i) : paint; this.pos.push(v.x, v.y, v.z); this.col.push(c.r, c.g, c.b); this.mat.push(typeof wet === 'function' ? wet(v) : wet, glow, detail);
-      let w = one || weigh(v); if (!one && this.hold) { const h = this.hold(v); if (h > 0) w = [...w.slice(0, 2).map(([i, k]) => [i, k * (1 - h) / (w[0][1] + w[1][1])]), [ID.spine_02x, h * 0.5], [ID.belly, h * 0.5]]; } for (let j = 0; j < 4; j++) { this.bones.push(w[j]?.[0] ?? 0); this.w.push(w[j]?.[1] ?? 0); }
+      v.fromBufferAttribute(p, i); const c = typeof paint === 'function' ? paint(v, i) : paint, gloss = typeof wet === 'function' ? wet(v) : wet; v.add(this.off); this.pos.push(v.x, v.y, v.z); this.col.push(c.r, c.g, c.b); this.mat.push(gloss, glow, detail);
+      let w = one || weigh(v, this.rig, this.head); if (!one && this.hold) { const h = this.hold(v); if (h > 0) w = [...w.slice(0, 2).map(([i, k]) => [i, k * (1 - h) / (w[0][1] + w[1][1])]), [ID.spine_02x, h * 0.5], [ID.belly, h * 0.5]]; } for (let j = 0; j < 4; j++) { this.bones.push(w[j]?.[0] ?? 0); this.w.push(w[j]?.[1] ?? 0); }
     }
     if (geo.index) for (const i of geo.index.array) this.idx.push(base + i); else for (let i = 0; i < n; i++) this.idx.push(base + i);
     return this;
@@ -104,8 +107,8 @@ class Sculpt {
     return this.put(g, (v) => a.clone().lerp(b, smooth(0.45, 1, v.distanceTo(mid) / size + noise(v.x * 0.5, v.y * 0.5, v.z * 0.5) * 0.2)), 'headx', 0.35, 0, 1);
   }
   // Turns the melted blobs into a skin of triangles (surface nets), then paints it.
-  grow(base, belly, step = 2.8) {
-    const lo = [-75, -2, -92], n = [55, 45, 75], at = (i, j, k) => i + n[0] * (j + n[1] * k), f = new Float32Array(n[0] * n[1] * n[2]), p = V();
+  grow(base, belly, { step = 2.8, lo = [-75, -2, -92], n = [55, 45, 75], under = (v, ny) => ny + (v.y - 45) * 0.012 } = {}) {
+    const at = (i, j, k) => i + n[0] * (j + n[1] * k), f = new Float32Array(n[0] * n[1] * n[2]), p = V();
     for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) f[at(i, j, k)] = this.field(p.set(lo[0] + i * step, lo[1] + j * step, lo[2] + k * step));
     const id = new Int32Array(f.length).fill(-1), pos = [], idx = [], E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], g = [];
     for (let k = 0; k < n[2] - 1; k++) for (let j = 0; j < n[1] - 1; j++) for (let i = 0; i < n[0] - 1; i++) {
@@ -123,7 +126,7 @@ class Sculpt {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     this.hide = { pos, nor: geo.attributes.normal.array, bare: [] }; const wet = [], N = geo.attributes.normal, dark = base.clone().multiplyScalar(0.5);
     const paint = (v, i) => {
-      const lump = noise(v.x * 0.09, v.y * 0.09, v.z * 0.09), fine = noise(v.x * 0.4, v.y * 0.4, v.z * 0.4), c = base.clone().lerp(dark, clamp(0.4 + fine * 0.6, 0, 1)), low = smooth(0.15, -0.55, N.getY(i) + lump * 0.5 + (v.y - 45) * 0.012); let s = 0.12, bare = low;
+      const lump = noise(v.x * 0.09, v.y * 0.09, v.z * 0.09), fine = noise(v.x * 0.4, v.y * 0.4, v.z * 0.4), c = base.clone().lerp(dark, clamp(0.4 + fine * 0.6, 0, 1)), low = smooth(0.15, -0.55, under(v, N.getY(i), N.getZ(i)) + lump * 0.5); let s = 0.12, bare = low;
       c.lerp(belly.clone().multiplyScalar(0.85 + fine * 0.25), low); s = lerp(s, 0.35, low);
       const mange = smooth(0.32, 0.5, lump); c.lerp(belly.clone().multiplyScalar(0.72), mange * 0.9); bare = Math.max(bare, mange);
       let glow = 0;
@@ -137,14 +140,14 @@ class Sculpt {
     const { pos, nor, bare } = this.hide, n = bare.length, dark = color.clone().multiplyScalar(0.35);
     for (let i = 0, tries = 0; i < count && tries < count * 12; tries++) {
       const q = (this.rnd() * n) | 0, p = V(pos[q * 3], pos[q * 3 + 1], pos[q * 3 + 2]), o = V(nor[q * 3], nor[q * 3 + 1], nor[q * 3 + 2]); if (bare[q] > 0.35 || p.y < 12 || !where(p, o)) continue; i++;
-      const l = this.r(...len) * (p.z > 62 ? 0.5 : 1), tip = p.clone().addScaledVector(o, l * 0.55).add(V(this.r(-3, 3), -l * 0.15, -l * 0.75)); p.addScaledVector(o, -1);
+      const l = this.r(...len) * (p.z - this.head.z > 62 ? 0.5 : 1), tip = p.clone().addScaledVector(o, l * 0.55).add(V(this.r(-3, 3), 0, 0)).addScaledVector(this.lay, l); p.addScaledVector(o, -1);
       const shade = this.r(0.6, 1.5); this.spike(p, tip, this.r(1.1, 2.2), (v) => dark.clone().lerp(color, smooth(0, l, v.distanceTo(p))).multiplyScalar(shade), null, { sides: 3, steps: 2, wet: 0.25, bend: o.clone().multiplyScalar(l * 0.16) });
     }
     return this;
   }
-  tail(paint, thick = 1, wounds = true) {
-    const curve = new THREE.CatmullRomCurve3(TAIL);
-    this.tube(TAIL, (t) => (10 * (1 - t) ** 0.8 + 1.4) * thick * (1 + 0.1 * Math.sin(t * 190)) * (1 + 0.12 * noise(t * 30, 3, 5)), (v) => paint.clone().multiplyScalar(0.75 + 0.35 * noise(v.x * 0.3, v.y * 0.3, v.z * 0.5)).lerp(RED, smooth(0.25, 0.5, noise(v.x * 0.11, v.y * 0.1, v.z * 0.07 + 4)) * (wounds ? 0.85 : 0.3)), null, { sides: 9, steps: 90, wet: 0.4, detail: 1 });
+  tail(paint, thick = 1, wounds = true, path = TAIL) {
+    const curve = new THREE.CatmullRomCurve3(path);
+    this.tube(path, (t) => (10 * (1 - t) ** 0.8 + 1.4) * thick * (1 + 0.1 * Math.sin(t * 190)) * (1 + 0.12 * noise(t * 30, 3, 5)), (v) => paint.clone().multiplyScalar(0.75 + 0.35 * noise(v.x * 0.3, v.y * 0.3, v.z * 0.5)).lerp(RED, smooth(0.25, 0.5, noise(v.x * 0.11, v.y * 0.1, v.z * 0.07 + 4)) * (wounds ? 0.85 : 0.3)), null, { sides: 9, steps: 90, wet: 0.4, detail: 1 });
     for (let i = 0; i < 26; i++) { const t = this.r(0.05, 0.85), p = curve.getPointAt(t), a = this.r(0, 6.28), r = 9 * (1 - t) * thick, o = V(Math.cos(a), Math.sin(a), -0.6); p.addScaledVector(o, r * 0.8); this.spike(p, p.clone().addScaledVector(o, this.r(3, 7)), 0.5, CLAW, null, { sides: 3, steps: 1 }); }
     return this;
   }
@@ -167,19 +170,23 @@ class Sculpt {
   }
   tongue(points, r = 4.2) { return this.tube(points, (t) => r * (t < 0.85 ? 1 : 1 - (t - 0.85) * 5), (v) => C('#9c3b45').lerp(C('#5c2436'), 0.5 + 0.5 * noise(v.x * 0.5, v.y * 0.5, v.z * 0.5)), 'jaw', { wet: 1, detail: 1, steps: 14 }); }
   nose() { return this.put(new THREE.SphereGeometry(4.6, 10, 8).scale(1.15, 0.85, 0.9).translate(0, 57, 109), (v) => (Math.abs(Math.abs(v.x) - 2.3) < 1.1 && v.y < 57.5 && v.z > 110 ? C('#1a0506') : C('#b0525a').lerp(RED, 0.3 + 0.3 * noise(v.x, v.y, v.z))), 'headx', 1); }
+  // skull, brow, snout, cheeks and jaw
+  skull() {
+    this.ball(0, 63, 66, 16, 14, 17, 7).limb([0, 58, 74], [0, 55, 103], 12, 6.5, 6).ball(9, 55, 76, 7.5, 8, 11, 5).ball(-9, 55, 76, 7.5, 8, 11, 5).ball(0, 69, 78, 9, 5, 9, 4);
+    this.limb([0, 45, 58], [0, 39, 78], 9.5, 7.5, 3).limb([0, 39, 78], [0, 38, 95], 7.5, 5, 3).hole(0, 45, 88, 7.5, 3.6, 24, 2.5).spot(0, 45, 88, 14, GUM, 0.95, 0.4, 0.2).spot(0, 46, 72, 12, GUM, 0.95, 0.4, 0.2);
+    return this.spot(0, 55, 104, 11, '#94504a', 0.6);
+  }
   // The parts every big rat has.
   body({ fat = 1, gaunt = 0, hump = 1 }) {
     const g = 1 - gaunt * 0.3; this.ball(0, 57, -36, 30 * g, 28 * g, 30, 10).ball(-3, 70, 10, 31 * g * (0.5 + hump * 0.5), 27 * g, 31, 12).ball(0, 58 + gaunt * 8, -12, 27 * g, 24 * g, 34, 12).ball(0, 60, 38, 22, 20, 18, 10).limb([0, 61, 38], [0, 60, 62], 18, 15, 9);
     if (fat > 0) this.ball(0, 40, -8, 31 * fat, 24 * fat, 35 * fat, 14);
-    // skull, brow, snout, cheeks
-    this.ball(0, 63, 66, 16, 14, 17, 7).limb([0, 58, 74], [0, 55, 103], 12, 6.5, 6).ball(9, 55, 76, 7.5, 8, 11, 5).ball(-9, 55, 76, 7.5, 8, 11, 5).ball(0, 69, 78, 9, 5, 9, 4);
-    this.limb([0, 45, 58], [0, 39, 78], 9.5, 7.5, 3).limb([0, 39, 78], [0, 38, 95], 7.5, 5, 3).hole(0, 45, 88, 7.5, 3.6, 24, 2.5).spot(0, 45, 88, 14, GUM, 0.95, 0.4, 0.2).spot(0, 46, 72, 12, GUM, 0.95, 0.4, 0.2);
+    this.skull();
     for (const s of [-1, 1]) {
       this.ball(s * 26, 46, -40, 14, 20, 19, 9).limb([s * 30, 32, -42], [s * 30, 19, -66], 9, 5.5).limb([s * 30, 19, -66], [s * 28, 6, -72], 5.5, 4.6, 4).limb([s * 28, 5, -72], [s * 30, 4, -58], 5, 5.5, 4);
       this.ball(s * 20, 54, 36, 13, 16, 14, 9).limb([s * 23, 44, 36], [s * 24, 30, 27], 9.5, 6.5).limb([s * 24, 30, 27], [s * 22, 8, 28], 6.5, 4.6, 4).limb([s * 22, 5, 28], [s * 23, 4, 35], 5, 5.4, 4);
       this.spot(s * 30, 6, -66, 17, '#9b5a50', 0.35).spot(s * 23, 6, 30, 17, '#9b5a50', 0.35);
     }
-    return this.spot(0, 55, 104, 11, '#94504a', 0.6);
+    return this;
   }
   ribs(s, n, z0, z1, x, y, r, reach = 1) { for (let i = 0; i < n; i++) { const z = lerp(z0, z1, i / (n - 1)), pts = [1.15, 0.6, 0.05, -0.5, -0.95].map((a) => V(s * (x * 0.32 + Math.cos(a) * r * 0.86), y + Math.sin(a) * r * reach, z + (1.1 - a) * 2.5)); this.tube(pts, (t) => 1.9 - Math.abs(t - 0.5) * 0.8, (v) => BONE.clone().lerp(RED, smooth(-0.1, 0.5, noise(v.x * 0.3, v.y * 0.3, v.z * 0.3))), 'spine_02x', { sides: 6, steps: 12, wet: 0.6 }); } return this; }
   guts(at, n, drop) { for (let i = 0; i < n; i++) { const z = at.z + this.r(-9, 9), x = at.x + this.r(-2, 2), d = this.r(0.6, 1) * drop, w = this.r(5, 9) * (i % 2 ? 1 : -1); this.tube([V(x * 0.8, at.y + 5, z), V(x + 1, at.y - d * 0.5, z + w * 0.4), V(x + 2, at.y - d, z + w), V(x + 1, at.y - d * 0.55, z + w * 1.5), V(x * 0.8, at.y + 4, z + w * 1.7)], (t) => 2.7 + 0.5 * Math.sin(t * 40), (v) => GUT.clone().lerp(RED, 0.5 + 0.5 * noise(v.x * 0.25, v.y * 0.25, v.z * 0.25)), 'belly', { steps: 24, wet: 1 }); } return this; }

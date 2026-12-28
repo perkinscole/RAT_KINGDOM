@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { BIG, BONE_NAMES, HINGE, BELLY } from './sculpt.js';
+import { ratKing, kingPose, KING_CLIPS } from './ratking.js';
 
 const SCALE = 0.0075; // the rat files are in centimetres, and these are big rats
 const CAPACITY = 420, WIDTH = 2048; // WIDTH is how many vertices fit on one row of the animation texture
@@ -205,9 +206,9 @@ function bakeFBX(root, clipSet, size, palette) {
 
 // Moves a sculpted rat with the same skeleton and clips as the others. `pose` steps the skeleton to a
 // frame and returns one matrix per bone, measured from the resting pose.
-function bakeSculpt(shape, pose) {
+function bakeSculpt(shape, pose, list = CLIPS) {
   const { pos, col, mat, idx, bones, w } = shape, verts = pos.length / 3, frames = [], normals = [], clips = {}, rest = pos.map((v) => v * SCALE), nor = new Float32Array(verts * 3);
-  for (const [name, spec] of Object.entries(CLIPS)) {
+  for (const [name, spec] of Object.entries(list)) {
     clips[name] = { start: frames.length, frames: spec.frames, loop: !!spec.loop };
     for (let f = 0; f < spec.frames; f++) {
       const M = pose(name, f, spec), out = new Float32Array(verts * 3), pack = new Float32Array(verts); nor.fill(0);
@@ -314,6 +315,7 @@ export async function loadRats(scene, onProgress) {
     real = false; pose = plainPose; baked = {}; for (const k of KINDS) if (!BIG[k]) baked[k] = bakeStandIn(k);
   }
   for (const k in BIG) { baked[k] = bakeSculpt(BIG[k](), pose); await new Promise((r) => setTimeout(r)); }
+  baked.ratking = bakeSculpt(ratKing(), kingPose(), KING_CLIPS);
   const hordes = {};
   for (const k in baked) { hordes[k] = new Horde(baked[k]); scene.add(hordes[k].mesh); }
   hordes.real = real;

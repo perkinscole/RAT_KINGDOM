@@ -50,6 +50,7 @@ Included here: `public/assets/knight.glb`, cut down from the [Quaternius](https:
 | `game.js` | Rules: knights, rats, townspeople, waves, pickups. Tune the `RATS` table to change difficulty |
 | `rats.js` | Draws the horde, and cuts rats in half |
 | `sculpt.js` | The big rats, made entirely in code: the brute, the Dinner Bell and the Lord Mayor |
+| `ratking.js` | The Rat King, who stands like a man, so he uses the knights' skeleton. Not in a level yet |
 | `gore.js` | Blood, body parts, stains, lens splatter |
 | `story.js` | Runs story mode: checkpoints, speech, followers, and the words the chapter scripts are written in |
 | `chapter1.js`, `chapter2.js` | The chapters. Each stretch is a script you can read top to bottom, dialogue included |

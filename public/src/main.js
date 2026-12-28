@@ -23,7 +23,8 @@ addEventListener('resize', resize); resize();
 
 const hud = new Hud(), input = new Input(canvas), sound = new Sound(), gore = new Gore(renderer, scene, $('lens')), world = new World(scene, gore);
 let loaded = 0; const step = () => { $('loadbar').style.width = Math.min(100, (++loaded / 10) * 100) + '%'; };
-const [hordes] = await Promise.all([loadRats(scene, step), loadBodies().then(step)]);
+await loadBodies(); step(); // first, because the Rat King walks on a man's skeleton
+const hordes = await loadRats(scene, step);
 const game = new Game({ scene, hordes, gore, sound, hud, camera, input });
 const phones = new Phones(input);
 const toSquare = () => game.setLevel(world.use('square', (g) => new Square(g))); toSquare();
