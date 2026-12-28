@@ -1,13 +1,24 @@
-// Four knights: the public-domain Quaternius mannequin wearing armour modelled here.
+// Four knights. Cole's own models are used when they are in the art folder. Without them it is the
+// public-domain Quaternius mannequin wearing armour modelled here.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Body } from './body.js';
 
 export const ROSTER = [
-  { name: 'Richemund', color: '#c22a22', css: '#ff5a4a', helm: 'great' },
+  { name: 'Richiemund', color: '#c22a22', css: '#ff5a4a', helm: 'great' },
   { name: 'Scotard', color: '#2a5fc4', css: '#6aa5ff', helm: 'horned' },
   { name: 'Colewyn', color: '#3b9440', css: '#6fdc74', helm: 'bucket' },
   { name: 'Blaecwyn', color: '#d3a21c', css: '#ffd451', helm: 'pot' },
 ];
+
+// One model per knight, any of which may be missing. Each needs the clips the game plays and a node called Weapon.
+const models = [], MOVES = ['Sword_Idle', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Roll', 'Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C', 'Hit_Chest', 'Death01', 'LayToIdle', 'Dance_Loop'];
+export async function loadKnights() {
+  await Promise.all(ROSTER.map(async ({ name }, i) => {
+    try { const m = await new GLTFLoader().loadAsync(`/art/Characters/Web%20Characters/models/${name}.glb`), missing = MOVES.filter((c) => !m.animations.some((a) => a.name === c)); if (missing.length || !m.scene.getObjectByName('Weapon')) throw new Error(`it lacks ${missing.join(', ') || 'a Weapon'}`); models[i] = m; }
+    catch (e) { console.info(`No model for ${name}, using the built-in knight.`, e.message || ''); }
+  }));
+}
 
 function crest(color, i) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
@@ -21,7 +32,7 @@ function crest(color, i) {
 
 export class Knight extends Body {
   constructor(i, scene) {
-    super(scene); this.i = i; this.info = ROSTER[i];
+    super(scene, models[i]); this.i = i; this.info = ROSTER[i]; if (models[i]) { this.wear(); return; }
     const mat = (o) => this.mat(o);
     const M = this.M = {
       steel: mat({ color: 0x9aa0a8, metalness: 0.55, roughness: 0.42, flatShading: true }), dark: mat({ color: 0x33353b, metalness: 0.5, roughness: 0.55, flatShading: true }),
@@ -30,6 +41,11 @@ export class Knight extends Body {
     };
     this.model.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.material = /Main/.test(o.material.name) ? mat({ color: 0x565a62, metalness: 0.35, roughness: 0.65 }) : mat({ color: this.info.color, roughness: 0.9 }); } });
     this.dress(); this.play('Sword_Idle');
+  }
+  // A finished model: it only needs to be able to get covered in blood.
+  wear() {
+    this.model.traverse((o) => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.material = o.material.clone(); this.bloody(o.material); });
+    this.sword = this.model.getObjectByName('Weapon'); this.cape = new THREE.Object3D(); /* the model moves its own cape */ this.play('Sword_Idle', { fade: 0 });
   }
   // Armour is placed on a T-posing body in plain metres, then handed to the nearest bone.
   dress() {

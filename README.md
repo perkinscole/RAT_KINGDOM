@@ -39,7 +39,7 @@ Other devices on the Wi-Fi can open only the controller page, not the game or yo
 
 ## Art
 
-The rat models, music and creature sounds are **not in this repository**, because their licences do not allow sharing them or came without one. The game reads them from the folder that contains `Characters`: either the folder this one sits in, `./art`, or wherever `ART_DIR` points. Without them it uses stand-in small rats and made-up sounds. The big rats are made in code, so they always look right.
+The rat models, music and creature sounds are **not in this repository**, because their licences do not allow sharing them or came without one. The game reads them from the folder that contains `Characters`: either the folder this one sits in, `./art`, or wherever `ART_DIR` points. The four knights' models are Cole's own and are read from `Characters/Web Characters/models`. Without any of this it uses built-in knights, stand-in small rats and made-up sounds. The big rats are made in code, so they always look right.
 
 Included here: `public/assets/knight.glb`, cut down from the [Quaternius](https://quaternius.com) Universal Animation Library (CC0), and [three.js](https://threejs.org) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (both MIT). Everything else you see, including the armour, town and gore, is made in code.
 

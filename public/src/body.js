@@ -8,10 +8,10 @@ let source;
 export async function loadBodies() { source = await new GLTFLoader().loadAsync('/assets/knight.glb'); }
 
 export class Body {
-  constructor(scene) {
-    this.root = new THREE.Group(); this.model = clone(source.scene); this.root.add(this.model); scene.add(this.root);
+  constructor(scene, from = source) {
+    this.root = new THREE.Group(); this.model = clone(from.scene); this.root.add(this.model); scene.add(this.root);
     this.blood = { value: 0 }; this.flash = { value: 0 }; this.mixer = new THREE.AnimationMixer(this.model); this.clips = {}; this.actions = {};
-    for (const a of source.animations) this.clips[a.name] = a;
+    for (const a of from.animations) this.clips[a.name] = a;
   }
   mat(o, paint) { const m = new THREE.MeshStandardMaterial(o); this.bloody(m, paint); return m; }
   // paint: five colours for boots, hose, sleeves, hands and tunic, applied by where on the T-posed body a point is.
