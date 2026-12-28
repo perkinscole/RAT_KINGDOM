@@ -50,7 +50,7 @@ for f in sorted(SRC.glob('*.js')):
 OUT.mkdir(parents=True, exist_ok=True); book, pack = OUT / 'voices.json', OUT / 'voices.bin'; clips = {}
 if book.exists(): old = pack.read_bytes(); clips = {h: (sec, old[at:at + size]) for h, (sec, at, size) in json.loads(book.read_text()).items() if h in lines}
 def save():
-    data, index = b'', {}
+    data, index = b'Rat Kingdom voices\n', {}  # so nothing mistakes the whole file for one recording
     for h in sorted(clips): sec, clip = clips[h]; index[h] = [sec, len(data), len(clip)]; data += clip
     pack.write_bytes(data); book.write_text('{\n' + ',\n'.join(f'"{h}": {json.dumps(v)}' for h, v in index.items()) + '\n}\n')
 todo = [h for h in lines if h not in clips]; print(len(lines), 'lines,', len(todo), 'to record')
