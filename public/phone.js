@@ -30,8 +30,8 @@ function receive(m) {
   $('hearts').innerHTML = Array.from({ length: m.max }, (_, i) => `<i style="--f:${Math.max(0, Math.min(1, m.hp - i)) * 100}%"></i>`).join('');
   $('spin').classList.toggle('ready', m.ready); $('dodge').classList.toggle('now', m.latched && !m.down);
   const play = m.mode === 'play'; $('note').textContent = !play ? '' : m.dead ? 'Dead for now. Well done.' : m.down ? 'You are down. Call for help!' : m.latched ? 'Dodge! Baby on board' : '';
-  $('start').hidden = play; $('start').textContent = { lobby: 'Start the fight', over: m.kind === 'story' && !m.won ? 'Try again' : 'Go again', paused: 'Carry on' }[m.mode] || 'Start';
-  $('mode').hidden = m.mode !== 'lobby'; $('mode').textContent = `Mode: ${m.kind === 'story' ? 'Story' : 'Horde'}. Tap to change`;
+  $('start').hidden = play; $('start').textContent = { lobby: 'Start the fight', over: m.won ? 'Carry on' : 'Try again', paused: 'Carry on' }[m.mode] || 'Start';
+  $('mode').hidden = m.mode !== 'lobby'; $('mode').textContent = `${m.kind}. Tap to change`;
 }
 const send = () => { if (ws?.readyState === 1) { ws.send(JSON.stringify(s)); lastSent = performance.now(); dirty = false; } };
 (function loop() { if (dirty) send(); requestAnimationFrame(loop); })();

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Kit, gable, barrel, crate, brazier } from './world.js';
 import { seeded, rand, clamp } from './util.js';
+import { scurry } from './critters.js';
 
 const WEST = -18, EAST = 172, RIVER = { x0: 60, x1: 64.5 }, BARN = { x: 101, z: -11.5 }, CHAPEL = { x: 151, z: -13 };
 const road = (x) => 0.6 + Math.sin(x * 0.07) * 1.6 * Math.min(1, Math.abs(x - 62) / 14); // straightens up for the bridge
@@ -29,7 +30,7 @@ const tree = (k, R, x, z, s = 1, dead = false) => k.at(x, 0, z, R() * 6, () => {
 function fence(k, R, x0, x1, z) { for (let x = x0; x < x1; x += 1.7) { if (R() < 0.12) continue; k.box(0.13, 1, 0.13, '#4a3522', x, 0.5, z, 0, 0, (R() - 0.5) * 0.2); for (const y of [0.4, 0.8]) k.box(1.8, 0.09, 0.06, '#5b432c', x + 0.85, y + (R() - 0.5) * 0.08, z, 0, 0, (R() - 0.5) * 0.09); } }
 const hay = (k, x, z, r = 0.75) => { k.cyl(r, r, 1.2, 12, '#a88c45', x, r, z, Math.PI / 2, 0.3, 0); k.cyl(r * 0.6, r * 0.6, 1.24, 10, '#8a7034', x, r, z, Math.PI / 2, 0.3, 0); };
 // The order's crest, on the crates nobody was meant to look at.
-const seal = (k, x, y, z, s = 1) => { k.cyl(0.24 * s, 0.24 * s, 0.05, 12, '#8d0b0b', x, y, z, Math.PI / 2, 0, 0); k.box(0.07 * s, 0.3 * s, 0.03, '#e9c46a', x, y, z + 0.035); k.box(0.24 * s, 0.06 * s, 0.03, '#e9c46a', x, y + 0.05 * s, z + 0.035); };
+export const seal = (k, x, y, z, s = 1) => { k.cyl(0.24 * s, 0.24 * s, 0.05, 12, '#8d0b0b', x, y, z, Math.PI / 2, 0, 0); k.box(0.07 * s, 0.3 * s, 0.03, '#e9c46a', x, y, z + 0.035); k.box(0.24 * s, 0.06 * s, 0.03, '#e9c46a', x, y + 0.05 * s, z + 0.035); };
 
 export class Outskirts {
   constructor(gore) {
@@ -143,11 +144,7 @@ export class Outskirts {
     if (this.fallen && this.fallen < 2) { this.fallen = Math.min(2, this.fallen + dt * 2.4); this.door.rotation.x = Math.min(Math.PI / 2 - 0.03, this.fallen * this.fallen * 0.8); this.door.position.y = Math.min(0.1, this.fallen * 0.1); }
     const near = this.fires.filter((f) => f.s > 1.2 && Math.abs(f.x - vx) < 34); let n = 0;
     if (near.length) for (const p of this.puffs) { p.t += dt * 0.22; if (p.t > 1) { p.t -= 1; p.a = rand(6); } const f = near[p.i % near.length], s = f.s * (0.25 + p.t * 0.75) * Math.min(1, (1 - p.t) * 4); this.puffMesh.setMatrixAt(n++, this.mm.makeScale(s, s, s).setPosition(f.x + p.t * 5 + Math.sin(p.a + p.t * 5) * 0.5, f.y + f.s * 0.9 + p.t * 9, f.z - p.t * 2 + Math.cos(p.a) * 0.4)); } this.puffMesh.count = n; this.puffMesh.instanceMatrix.needsUpdate = true;
-    for (const b of this.chickens) {
-      if (b.broken || Math.abs(b.x - vx) > 26) continue; b.t -= dt; let scare = null, sd = 2.6; for (const o of [...game.players, ...game.rats]) { const d = Math.hypot(o.x - b.x, o.z - b.z); if (d < sd) { sd = d; scare = o; } }
-      if (scare) { const a = Math.atan2(b.x - scare.x, b.z - scare.z) + Math.sin(this.t * 9 + b.home[0]) * 0.8; b.vx = Math.sin(a) * 4.6; b.vz = Math.cos(a) * 4.6; b.t = 0.5; } else if (b.t < 0) { b.t = rand(0.6, 2.5); const a = rand(6.28), v = Math.random() < 0.5 ? 0 : 1; b.vx = Math.sin(a) * v; b.vz = Math.cos(a) * v; }
-      b.x += b.vx * dt; b.z += b.vz * dt; const o = { x: b.x, z: b.z }; game.collide(o, 0.25, false, true); b.x = o.x; b.z = clamp(o.z, -7.4, 7.4); const v = Math.hypot(b.vx, b.vz); if (v > 0.1) b.yaw = Math.atan2(b.vx, b.vz); b.mesh.position.set(b.x, v > 2 ? Math.abs(Math.sin(this.t * 18)) * 0.18 : 0, b.z); b.mesh.rotation.set(v < 0.1 ? Math.max(0, Math.sin(this.t * 5 + b.home[1])) * 0.6 : 0, b.yaw, 0);
-    }
+    for (const b of this.chickens) scurry(b, game, dt);
   }
 }
 export const PLACES = { RIVER, BARN, CHAPEL };

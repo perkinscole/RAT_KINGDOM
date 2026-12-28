@@ -2,8 +2,11 @@
 
 Couch co-op rat slaughter for one to four knights on one screen. It runs in a browser from your own computer.
 
-- **Story:** chapter one, The Outskirts. Save the turnip farmers, guard a nervous carpenter, get people out of a burning barn, and beat the rat that stole the chapel bell. Falling sends you back to the start of the current stretch, not the whole chapter. Chapters two onwards are not built yet.
+- **Story, chapter one:** The Outskirts. Save the turnip farmers, guard a nervous carpenter, get people out of a burning barn, and beat the rat that stole the chapel bell.
+- **Story, chapter two:** The City. Fetch families from behind the red doors and walk them to your Order's hall, shut the drains, push a cart of cheese and gunpowder, and meet the Lord Mayor.
 - **Horde:** hold the town square against endless waves.
+
+In the story, falling sends you back to the start of the current stretch, not the whole chapter. Chapters three and four are not built yet.
 
 ## Play
 
@@ -47,8 +50,9 @@ Included here: `public/assets/knight.glb`, cut down from the [Quaternius](https:
 | `game.js` | Rules: knights, rats, townspeople, waves, pickups. Tune the `RATS` table to change difficulty |
 | `rats.js` | Draws the horde, and cuts rats in half |
 | `gore.js` | Blood, body parts, stains, lens splatter |
-| `story.js` | Story mode. Each stretch of road is a script you can read top to bottom, dialogue included |
-| `outskirts.js` | The scenery of chapter one |
+| `story.js` | Runs story mode: checkpoints, speech, followers, and the words the chapter scripts are written in |
+| `chapter1.js`, `chapter2.js` | The chapters. Each stretch is a script you can read top to bottom, dialogue included |
+| `outskirts.js`, `city.js` | The scenery of each chapter |
 | `body.js`, `knight.js`, `folk.js` | The shared animated body, knight armour, and townspeople's clothes and names |
 | `world.js` | Lights, building parts, and the town square |
 | `input.js` | Controllers, keyboard, bots |

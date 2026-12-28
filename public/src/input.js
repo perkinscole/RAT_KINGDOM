@@ -76,9 +76,10 @@ export class Bot {
     const to = (o) => { const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz) || 1; return { mx: dx / d, mz: dz / d, d }; };
     const fallen = game.players.find((q) => q.down && !q.dead);
     if (fallen) { const v = to(fallen); return v.d > 1.3 ? { ...idle, mx: v.mx, mz: v.mz, attack: this.t % 0.6 < 0.3 } : { ...idle, attack: this.t % 0.6 < 0.3 }; }
-    const g = game.guide; if (g?.hit && !g.hit.broken && p.i % 2 === 0) { const v = to(g.hit); return { ...idle, mx: v.mx, mz: v.mz, aim: Math.atan2(v.mx, v.mz), attack: v.d < 3 }; }
+    const g = game.guide; if (g?.hold && p.i % 2 === 0) { const v = to(g), foe = game.rats.find((r) => !r.away && Math.hypot(r.x - p.x, r.z - p.z) < 2.6); if (v.d > 0.7) return { ...idle, mx: v.mx, mz: v.mz, attack: !!foe }; return { ...idle, attack: !!foe, heavy: !!foe, aim: foe ? Math.atan2(foe.x - p.x, foe.z - p.z) : null }; }
+    if (g?.hit && !g.hit.broken && p.i % 2 === 0) { const v = to(g.hit); return { ...idle, mx: v.mx, mz: v.mz, aim: Math.atan2(v.mx, v.mz), attack: v.d < 3 }; }
     let best = null, bd = 1e9, bs = 1e9;
-    for (const r of game.rats) { const d = Math.hypot(r.x - p.x, r.z - p.z), s = d - (r.tgt?.isFolk ? 4 : 0); if (s < bs && r.state !== 'latched') { bs = s; bd = d; best = r; } }
+    for (const r of game.rats) { const d = Math.hypot(r.x - p.x, r.z - p.z), s = d - (r.tgt?.isFolk ? 4 : 0); if (s < bs && r.state !== 'latched' && !r.away) { bs = s; bd = d; best = r; } }
     const cheese = p.hp < p.maxHp && game.pickups.find((c) => Math.hypot(c.x - p.x, c.z - p.z) < 9);
     if (cheese) { const v = to(cheese); return { ...idle, mx: v.mx, mz: v.mz, attack: bd < 2.2 }; }
     // Get out from under anything big that is about to land.

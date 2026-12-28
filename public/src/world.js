@@ -14,7 +14,7 @@ const OBSTACLES = [
   { x: 0, z: -1, r: 2.35 }, { x: -5.3, z: -10.2, r: 1.5 }, { x: 5.3, z: -10.2, r: 1.5 }, { x: 8.2, z: 5.6, r: 1.3 }, { x: -7.2, z: 5.2, r: 1 },
 ];
 
-function cobbles() {
+export function cobbles() {
   const R = seeded(7), S = 1024, make = () => { const c = document.createElement('canvas'); c.width = c.height = S; return [c, c.getContext('2d')]; };
   const [c, g] = make(), [b, h] = make();
   g.fillStyle = '#23221f'; g.fillRect(0, 0, S, S); h.fillStyle = '#000'; h.fillRect(0, 0, S, S);
@@ -59,7 +59,8 @@ export function gable(w, h, d) { // triangular prism, ridge along x
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g;
 }
 
-export function house(k, glow, R, w, d, floors) {
+// crosses: some doors are marked for plague.
+export function house(k, glow, R, w, d, floors, crosses = true) {
   const wood = '#3b2618', plaster = ['#b5a688', '#a8977a', '#9c9179', '#ab8f72'][(R() * 4) | 0], roof = ['#5a2c22', '#3f3a40', '#4a3326'][(R() * 3) | 0];
   k.box(w, 0.9, d, '#5b5a57', 0, 0.45, 0);
   let y = 0.9, ww = w, dd = d;
@@ -72,7 +73,7 @@ export function house(k, glow, R, w, d, floors) {
       const x = -ww / 2 + 0.08 + (ww - 0.16) * i / n; k.box(0.17, h, 0.16, wood, x, y + h / 2, dd / 2);
       if (i < n) {
         const cx = x + ww / n / 2; const kind = R();
-        if (f === 0 && i === (n >> 1)) { k.box(1, 1.9, 0.16, '#2c1a10', cx, y + 0.65, dd / 2); if (R() < 0.6) { k.box(0.14, 1.2, 0.05, '#8d0b0b', cx, y + 0.8, dd / 2 + 0.1, 0, 0, 0.7); k.box(0.14, 1.2, 0.05, '#8d0b0b', cx, y + 0.8, dd / 2 + 0.1, 0, 0, -0.7); } }
+        if (f === 0 && i === (n >> 1)) { k.box(1, 1.9, 0.16, '#2c1a10', cx, y + 0.65, dd / 2); if (crosses && R() < 0.6) { k.box(0.14, 1.2, 0.05, '#8d0b0b', cx, y + 0.8, dd / 2 + 0.1, 0, 0, 0.7); k.box(0.14, 1.2, 0.05, '#8d0b0b', cx, y + 0.8, dd / 2 + 0.1, 0, 0, -0.7); } }
         else if (kind < 0.6) { const lit = R() < 0.55; (lit ? glow : k).box(0.7, 0.95, 0.08, lit ? '#ffb347' : '#15181d', cx, y + 1.35, dd / 2); k.box(0.06, 0.95, 0.12, wood, cx, y + 1.35, dd / 2 + 0.02); k.box(0.7, 0.06, 0.12, wood, cx, y + 1.35, dd / 2 + 0.02); k.box(0.95, 0.1, 0.25, wood, cx, y + 0.82, dd / 2 + 0.05); if (R() < 0.5) for (const s of [-1, 1]) k.box(0.32, 0.95, 0.06, '#4d3b2a', cx + s * 0.55, y + 1.35, dd / 2 + 0.06, 0, s * 0.3, 0); }
         else k.box(0.13, h * 1.08, 0.12, wood, cx, y + h / 2, dd / 2, 0, 0, (R() < 0.5 ? 1 : -1) * 0.55);
       }

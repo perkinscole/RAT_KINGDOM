@@ -12,6 +12,9 @@ export const nextName = () => { if (!deck.length) deck = [...NAMES].sort(() => M
 export const CAST = {
   elder: { name: 'Elder Berry', cloth: '#54264a', trim: '#c79a3a', skin: SKIN[4], hair: '#d8d4c8', robe: true, apron: false, beard: 0.34, hat: 'hood', staff: true },
   monk: { name: 'Brother Ale', cloth: '#4d3a28', trim: '#b9a97e', skin: SKIN[0], hair: '#6b4423', robe: true, apron: false, beard: 0, hat: 'tonsure', belly: true },
+  constable: { name: 'Constance Worry', cloth: '#2f4668', trim: '#c79a3a', skin: SKIN[3], hair: '#1f1a17', dress: false, beard: 0, hat: 'cap', apron: false },
+  flower: { name: 'Elder Flower', cloth: '#3d4a2a', trim: '#c79a3a', skin: SKIN[0], hair: '#e8e4da', robe: true, apron: false, beard: 0, hat: 'hood', staff: true },
+  gord: { name: 'Gord Zola', cloth: '#c9a13a', trim: '#e8dcc0', skin: SKIN[0], hair: '#8a3b1c', dress: false, beard: 0.16, hat: 'kerchief', apron: true, belly: true },
   barry: { name: 'Barry Cade', cloth: '#a0623a', trim: '#4a2f1c', skin: SKIN[2], hair: '#1f1a17', beard: 0.12, hat: 'cap', apron: true, hammer: true },
 };
 

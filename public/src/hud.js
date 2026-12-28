@@ -49,8 +49,8 @@ export class Hud {
     $('go').textContent = players.length ? 'Press Enter or Start to fight' : 'Scan the code, click, or press any controller button to join';
   }
   over(g) {
-    const won = g.phase === 'won', people = `${g.saved} ${g.saved === 1 ? 'person' : 'people'} saved` + (g.lost ? `, ${g.lost} eaten` : ''); document.body.toggleAttribute('data-won', won); $('overtitle').textContent = won ? 'The road goes on' : 'Eaten'; $('overgo').textContent = won ? 'Enter or Start to play it again' : g.story ? 'Enter or Start to try that bit again' : 'Enter or Start to go again'; this.awards(g);
-    if (g.story) { $('overwave').textContent = won ? `Chapter one is done: ${people}, ${g.kills} rats killed. Next is the city, and whoever sent those crates.` : `The outskirts have won this round. ${people}.`; return; }
+    const won = g.phase === 'won', people = `${g.saved} ${g.saved === 1 ? 'person' : 'people'} saved` + (g.lost ? `, ${g.lost} eaten` : ''); document.body.toggleAttribute('data-won', won); $('overtitle').textContent = won ? 'The road goes on' : 'Eaten'; $('overgo').textContent = won ? (g.story.chapter.id === 'outskirts' ? 'Enter or Start for chapter two' : 'Enter or Start to play it again') : g.story ? 'Enter or Start to try that bit again' : 'Enter or Start to go again'; this.awards(g);
+    if (g.story) { $('overwave').textContent = won ? `${g.story.chapter.title} is done: ${people}, ${g.kills} rats killed. ${g.story.chapter.after}` : `${g.story.chapter.lost} ${people}.`; return; }
     const best = Number(localStorage.ratBest || 0); if (g.wave > best) localStorage.ratBest = g.wave;
     $('overwave').textContent = `You reached wave ${g.wave} and killed ${g.kills} rats.` + (g.wave > best && best ? ' A new record.' : best ? ` Best so far: wave ${Math.max(best, g.wave)}.` : '');
   }

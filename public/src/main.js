@@ -4,7 +4,8 @@ import { loadRats } from './rats.js';
 import { loadBodies } from './body.js';
 import { Gore } from './gore.js';
 import { World, Square } from './world.js';
-import { Outskirts } from './outskirts.js';
+import { chapter1 } from './chapter1.js';
+import { chapter2 } from './chapter2.js';
 import { Story } from './story.js';
 import { Sound } from './audio.js';
 import { Game } from './game.js';
@@ -26,7 +27,9 @@ const [hordes] = await Promise.all([loadRats(scene, step), loadBodies().then(ste
 const game = new Game({ scene, hordes, gore, sound, hud, camera, input });
 const phones = new Phones(input);
 const toSquare = () => game.setLevel(world.use('square', (g) => new Square(g))); toSquare();
-let kind = localStorage.ratMode === 'horde' ? 'horde' : 'story'; hud.modes(kind);
+// What to play: a chapter's id, or 'horde'.
+const CHAPTERS = [chapter1, chapter2], KINDS = [...CHAPTERS.map((c) => c.id), 'horde'], kindName = (k) => { const c = CHAPTERS.find((q) => q.id === k); return c ? `${c.title}: ${c.place}` : 'Horde'; };
+let kind = KINDS.includes(localStorage.ratMode) ? localStorage.ratMode : KINDS[0]; hud.modes(kind);
 const setKind = (k) => { kind = localStorage.ratMode = k; hud.modes(k); };
 for (const b of document.querySelectorAll('#modes button')) b.addEventListener('click', () => { b.blur(); setKind(b.dataset.kind); });
 let mode = 'title', paused = false, overT = 0, bots = 0;
@@ -38,7 +41,7 @@ function begin(again = false) {
   if (!game.players.length) return; paused = false; $('pause').hidden = true; go('play'); if (!sound.song) sound.music(true); hud.fade();
   if (kind === 'horde') { leaveStory(); game.start(); }
   else if (again && game.story) game.story.begin();
-  else { game.story?.end(); game.setLevel(world.use('outskirts', (g) => new Outskirts(g))); game.reset(); game.story = new Story(game, () => { overT = 0; }); game.story.begin(0); }
+  else { game.story?.end(); const ch = CHAPTERS.find((c) => c.id === kind); game.setLevel(world.use(ch.id, ch.make)); game.reset(); game.story = new Story(game, ch, () => { overT = 0; }); game.story.begin(0); }
   if (game.story) { cam.x = game.players[0].x + 4; cam.z = 1; cam.d = 20; }
 }
 function leaveStory() { if (game.story) { game.story.end(); game.story = null; } if (world.name !== 'square') { toSquare(); cam.x = cam.z = 0; } }
@@ -48,15 +51,15 @@ function endVideo() { if (mode !== 'video') return; video.pause(); go('lobby'); 
 game.onOver = () => { overT = 0; };
 video.addEventListener('ended', endVideo);
 
-const cam = { x: 0, z: 0, d: 25, a: 0.24 };
+const cam = { x: 0, z: 0, d: 25, a: 0.24, y: 0.8 };
 function updateCamera(dt, t) {
   let x = 0, z = 0, d = 27; const V = game.level.view, F = game.story?.focus;
   if (mode === 'title' || mode === 'video' || mode === 'lobby') { x = Math.sin(t * 0.12) * 3; z = 0.5; d = mode === 'lobby' ? 15 : 25; if (mode === 'lobby') { x = 0; z = 4.4; } }
   else { // Follow everyone, and pull back until they all fit.
     const live = game.players.filter((p) => !p.dead); if (live.length) { const xs = live.map((p) => p.x), zs = live.map((p) => p.z), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs); x = (x0 + x1) / 2; z = (z0 + z1) / 2; d = clamp(Math.max((x1 - x0 + 7) / (0.6 * camera.aspect), (z1 - z0 + 7) / 0.7), 16.5, 33); } x = clamp(x + (game.guide ? 2.5 : 0), V.x0, V.x1); z = clamp(z, V.z0, V.z1) + d * 0.085; if (F) { x = F.x; z = F.z; d = F.d; } }
   cam.x = damp(cam.x, x, 3, dt); cam.z = damp(cam.z, z, 3, dt); cam.d = damp(cam.d, d, 2.2, dt);
-  game.view.x = sound.cx = cam.x; game.view.d = cam.d; const s = game.shake * game.shake * 0.7, want = mode === 'lobby' ? 0.36 : mode === 'title' || mode === 'video' ? 0.24 : V.tilt || 0.86, a = cam.a = damp(cam.a, want, 3, dt);
-  camera.position.set(cam.x + rand(-s, s), 0.8 + Math.sin(a) * cam.d + rand(-s, s), cam.z + Math.cos(a) * cam.d); camera.lookAt(cam.x + rand(-s, s) * 0.5, mode === 'title' || mode === 'video' ? 7.5 : 0.8, cam.z);
+  game.view.x = sound.cx = cam.x; game.view.d = cam.d; const s = game.shake * game.shake * 0.7, want = mode === 'lobby' ? 0.36 : mode === 'title' || mode === 'video' ? 0.24 : F?.a || V.tilt || 0.86, a = cam.a = damp(cam.a, want, 3, dt);
+  camera.position.set(cam.x + rand(-s, s), cam.y + Math.sin(a) * cam.d + rand(-s, s), cam.z + Math.cos(a) * cam.d); camera.lookAt(cam.x + rand(-s, s) * 0.5, mode === 'title' || mode === 'video' ? 7.5 : (cam.y = damp(cam.y, F?.y || 0.8, 3, dt)), cam.z);
 }
 
 function frame(dt, t) {
@@ -67,20 +70,20 @@ function frame(dt, t) {
   if (mode === 'title' && any) { if (hasTeaser) { go('video'); video.currentTime = 0; video.play().catch(endVideo); } else go('lobby'); }
   else if (mode === 'video' && any) endVideo();
   else if (mode === 'lobby') {
-    if (input.choose() || input.phonePick() % 2) setKind(kind === 'story' ? 'horde' : 'story');
+    const turn = input.choose() + input.phonePick(); if (turn) setKind(KINDS[(KINDS.indexOf(kind) + turn + KINDS.length) % KINDS.length]);
     if (startEdge && game.players.length) begin(); else for (const d of wants) join(d);
     if (input.hit('KeyB') && mode === 'lobby') join(new Bot(bots++)); if (input.hit('Backspace') && game.players.length) { game.removePlayer(game.players.at(-1)); hud.lobby(game.players); }
     for (const p of [...game.players]) if (p.input.kind === 'phone' && p.input.silent && performance.now() - p.input.heard > 8000) { game.removePlayer(p); hud.lobby(game.players); }
   } else if (mode === 'play') {
     if (game.phase === 'over' || game.phase === 'won') { overT += dt; if (overT > 2.2) { hud.over(game); go('over'); overT = 0; } }
     else { if (input.hit('Escape') || input.hit('KeyP') || (startEdge && !input.hit('Enter'))) { paused = !paused; $('pause').hidden = !paused; } if (!paused) for (const d of wants) join(d); if (paused && input.hit('KeyQ')) { paused = false; $('pause').hidden = true; toLobby(); } }
-  } else if (mode === 'over') { overT += dt; if (overT > 1 && startEdge) begin(game.phase === 'over'); else if (overT > 1 && input.hit('Escape')) { gore.reset(); toLobby(); } }
+  } else if (mode === 'over') { overT += dt; if (overT > 1 && startEdge) { const next = game.phase === 'won' && KINDS[KINDS.indexOf(kind) + 1]; if (next && next !== 'horde') setKind(next); begin(game.phase === 'over'); } else if (overT > 1 && input.hit('Escape')) { gore.reset(); toLobby(); } }
   if (!paused) {
     if (mode === 'play' || mode === 'over') game.update(dt);
     else { game.time = t; for (const p of game.players) { p.x = damp(p.x, (p.i - 1.5) * 2, 6, dt); p.z = 3.6; p.yaw = 0; p.inv = 0; p.vx = p.vz = 0; p.knight.play(Math.floor(t / 4 + p.i) % 5 === 0 ? 'Dance_Loop' : 'Sword_Idle', { fade: 0.3 }); game.poseKnight(p, dt); } gore.update(dt); game.draw(); }
     world.update(dt, game, cam.x, cam.z);
   }
-  phones.update(game, mode, paused, kind);
+  document.body.toggleAttribute('data-scene', mode === 'play' && !!game.story?.focus); phones.update(game, mode, paused, kindName(kind));
   updateCamera(dt, t); camera.updateMatrixWorld(); hud.tags(game, camera); input.endFrame();
 }
 
