@@ -74,7 +74,7 @@ function* hall() {
   yield* this.wait(1.6); watch.face = this.lead();
   if (this.once('mayor', () => { this.tell('Constance Worry', 'Wait! There is one more, and it is huge. It lives in the drains under this square.', watch); this.tell('Constance Worry', 'Last night it ate the Lord Mayor. Now it wears his hat and chain. It has already raised taxes.', watch); this.tell('Constance Worry', 'When it goes down a drain, watch the ground. It comes up right under your feet.', watch); })) yield* this.talk();
   for (const [x, z] of [[147, 6], [163, 5.6], [170, -5]]) g.putKeg(x, z); g.sound.play('bossroar', { vol: 0.7, rate: 0.8 }); g.shake = 0.7; const first = L.plaza[2];
-  const boss = g.spawn('monster', 'The Lord Mayor', { x: first.x, z: first.z }); boss.hp = boss.max = (20 + 28 * g.players.length) * 0.8 ** this.falls; boss.lull = 1.1; boss.T = { ...boss.T, dmg: 1 }; g.hud.banner('The Lord Mayor', 'It would like a word about your unpaid rats');
+  const boss = g.spawn('monster', 'The Lord Mayor', { x: first.x, z: first.z }); boss.hp = boss.max = (20 + 28 * g.players.length) * 0.8 ** this.falls; boss.look = 'mayor'; boss.lull = 1.1; boss.T = { ...boss.T, dmg: 1 }; g.hud.banner('The Lord Mayor', 'It would like a word about your unpaid rats');
   // At three points in the fight it dives, prowls under the street, and bursts out beneath somebody.
   boss.onCall = () => { boss.dive = 1; }; let next = 11, meals = 0;
   while (boss.hp > 0) {
@@ -101,14 +101,5 @@ function* hall() {
 export const chapter2 = {
   id: 'city', title: 'Chapter two', place: 'The City', make: (gore) => new City(gore), after: 'Next is the castle, where the rest of the crates went.', lost: 'The city has won this round.',
   stretches: [{ x: -4, run: streets }, { x: 46, run: drains }, { x: 86, run: cheese }, { x: BLOCK + 6, run: hall }],
-  props(scene) {
-    const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.8, ...o }), hat = new THREE.Group(), chain = new THREE.Group(), add = (g, geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; g.add(o); }, red = mat('#7a1220'), gold = mat('#d1a23a', { metalness: 0.6, roughness: 0.35 });
-    add(hat, new THREE.CylinderGeometry(0.42, 0.46, 0.08, 12), red, 0, 0, 0); add(hat, new THREE.SphereGeometry(0.34, 10, 6).scale(1, 0.65, 1), red, 0, 0.12, 0); add(hat, new THREE.TorusGeometry(0.33, 0.04, 5, 12), gold, 0, 0.07, 0, Math.PI / 2); add(hat, new THREE.ConeGeometry(0.07, 0.7, 5), mat('#efe6d0'), 0.24, 0.38, -0.1, -0.5);
-    for (let i = 0; i < 9; i++) { const a = -1.3 + i * 0.325; add(chain, new THREE.TorusGeometry(0.09, 0.03, 4, 8), gold, Math.sin(a) * 0.5, 0.25 - Math.cos(a) * 0.42, Math.cos(a) * 0.12, i % 2); } add(chain, new THREE.CylinderGeometry(0.17, 0.17, 0.05, 10), gold, 0, -0.32, 0.14, Math.PI / 2); scene.add(hat, chain); return { hat, chain };
-  },
   setup(story, k) { story.level.set({ homes: k > 0, shut: k > 1, blown: k > 2 }); },
-  tick(story) {
-    const b = story.game.boss, { hat, chain } = story.props; if (!b) return; hat.visible = chain.visible = !b.away; const s = b.scale, fx = Math.sin(b.yaw), fz = Math.cos(b.yaw), bob = Math.sin(story.game.time * 9) * 0.03;
-    hat.position.set(b.x + fx * 0.44 * s, b.y + (0.62 + bob) * s, b.z + fz * 0.44 * s); hat.rotation.set(0.15, b.yaw, bob * 2, 'YXZ'); hat.scale.setScalar(s * 0.62); chain.position.set(b.x + fx * 0.42 * s, b.y + 0.38 * s, b.z + fz * 0.42 * s); chain.rotation.set(0.2, b.yaw, 0, 'YXZ'); chain.scale.setScalar(s * 0.75);
-  },
 };

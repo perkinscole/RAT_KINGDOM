@@ -6,7 +6,7 @@ import { rand, pick, clamp } from './util.js';
 export class Story {
   // chapter: { stretches: [{ x, run }], setup(story, k), tick(story, dt), props(story) }, from chapter1.js and so on.
   constructor(game, chapter, onWin) {
-    this.game = game; this.chapter = chapter; this.props = chapter.props(game.scene); this.party = []; this.onWin = onWin; this.level = game.level; this.at = 0; this.told = new Set(); this.heard = [];
+    this.game = game; this.chapter = chapter; this.props = chapter.props?.(game.scene) || {}; this.party = []; this.onWin = onWin; this.level = game.level; this.at = 0; this.told = new Set(); this.heard = [];
     this.stretches = chapter.stretches;
   }
   begin(k = this.at) {
@@ -30,7 +30,7 @@ export class Story {
     if (this.line) { this.lineT -= dt; if (this.lineT <= 0 || (this.lineT < this.lineLen - 0.4 && g.input.hit('Enter'))) { if (this.line.folk) this.line.folk.barkT = 0; this.line = null; g.hud.say(null); } }
     else if (this.lines.length) { const l = this.line = this.lines.shift(); this.lineT = this.lineLen = 1.4 + l.text.length * 0.052; g.hud.say(l.name, l.text, l.color); if (l.folk) l.folk.barkT = 0.01; }
     if (this.line?.folk && !this.line.folk.gone) this.line.folk.anim = 'Idle_Talking_Loop'; for (const f of g.folk) if (f.anim === 'Idle_Talking_Loop' && this.line?.folk !== f) f.anim = f.rest || 'Idle_Loop';
-    this.herd(); this.chapter.tick(this, dt);
+    this.herd(); this.chapter.tick?.(this, dt);
     this.strays(dt); g.hud.goal(this.task, g);
   }
 

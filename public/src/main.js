@@ -92,5 +92,5 @@ if (!hordes.real) hud.toast('Art folder not found: using stand-in rats.');
 let last = performance.now(), t = 0;
 const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; frame(dt, t); renderer.render(scene, camera); };
 // ?test hands the clock to a script, for automated checks.
-if (params.has('test')) window.rk = { scene, world, phones, game, gore, sound, input, Bot, join, begin, go, setKind, hud, cam, renderer, camera, step: (dt) => { t += dt; frame(dt, t); }, render: () => renderer.render(scene, camera), mode: () => mode };
+if (params.has('test')) window.rk = { THREE, hordes, scene, world, phones, game, gore, sound, input, Bot, join, begin, go, setKind, hud, cam, renderer, camera, step: (dt) => { t += dt; frame(dt, t); }, render: () => renderer.render(scene, camera), mode: () => mode };
 else renderer.setAnimationLoop(loop);

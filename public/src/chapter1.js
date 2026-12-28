@@ -47,7 +47,7 @@ function* chapel() {
   const g = this.game; this.gate = 166; this.calm = false; this.goal('Reach the chapel', this.count()); const monk = this.person(CAST.monk, CHAPEL.x - 4.4, CHAPEL.z + 5.6, { yaw: 0, tough: true }); g.guide = null; yield* this.reach(142); this.back = 134; monk.face = this.lead();
   if (this.once('monk', () => { this.tell('Brother Ale', 'Knights! The big rat stole our chapel bell. It wears it round its neck, like a cow.', monk); this.tell('Brother Ale', 'We used to ring that bell for dinner. Now it rings, the rats come, and dinner is us. It has already had Brother Colin.', monk); })) yield* this.talk();
   for (const [x, z] of [[146, 6.2], [156, 4.8], [148.5, -5.6]]) g.putKeg(x, z);
-  const boss = g.spawn('monster', 'The Dinner Bell', { x: 171, z: 1, ix: 162, iz: 1 }); g.hud.banner('The Dinner Bell', 'When the bell rings, more rats come to eat'); g.sound.bell(1); boss.hp = boss.max = (20 + 28 * g.players.length) * 0.8 ** this.falls; boss.lull = 1.1; boss.T = { ...boss.T, dmg: 1 }; let meals = 0; boss.onHurt = () => g.sound.bell(0.2);
+  const boss = g.spawn('monster', 'The Dinner Bell', { x: 171, z: 1, ix: 162, iz: 1 }); g.hud.banner('The Dinner Bell', 'When the bell rings, more rats come to eat'); g.sound.bell(1); boss.hp = boss.max = (20 + 28 * g.players.length) * 0.8 ** this.falls; boss.look = 'dinnerbell'; boss.lull = 1.1; boss.T = { ...boss.T, dmg: 1 }; let meals = 0; boss.onHurt = () => g.sound.bell(0.2);
   // Three times in the fight it stops to ring for help.
   boss.onCall = () => { toll(this, 1); g.shake = 0.6; this.tollT = 1.6; g.ring(boss.x, boss.z, 7, 0.9, 0xffc94a); g.hud.banner('Dong', 'The bell is ringing. More rats are coming.'); this.rats(3, ['baby', 'rat', 'baby'], () => this.edge()); };
   let next = 12; while (boss.hp > 0) { next -= this.dt; if (next < 0) { next = 13; if (++meals % 2) g.drop('cheese', boss.x + rand(-5, 5), rand(-3, 5)); this.rats(4, ['rat', 'baby', 'spikey'], () => this.edge()); } this.goal('Silence the Dinner Bell', ''); yield; } this.props.bell.position.y = 0; this.props.bell.rotation.set(0, 0, 0.12); g.sound.bell(1.4); this.queue.length = 0; this.goal('Finish them off'); yield* this.clear();
@@ -70,6 +70,6 @@ export const chapter1 = {
   // The boss wears the bell round its neck.
   tick(story, dt) {
     const b = story.game.boss, { bell } = story.props, t = story.game.time; if (!b) return; story.tollT = Math.max(0, (story.tollT || 0) - dt); const s = b.scale, loud = story.tollT > 0;
-    bell.position.set(b.x + Math.sin(b.yaw) * 1.05 * s, 0.32 * s, b.z + Math.cos(b.yaw) * 1.05 * s); bell.rotation.set(Math.sin(t * (loud ? 13 : 7)) * (loud ? 0.9 : 0.25), b.yaw, Math.cos(t * 6) * 0.2); bell.visible = true;
+    bell.scale.setScalar(0.52); bell.position.set(b.x + Math.sin(b.yaw) * 0.56 * s, 0.03, b.z + Math.cos(b.yaw) * 0.56 * s); bell.rotation.set(Math.sin(t * (loud ? 13 : 7)) * (loud ? 0.9 : 0.25), b.yaw, Math.cos(t * 6) * 0.2); bell.visible = true;
   },
 };

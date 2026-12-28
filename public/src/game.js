@@ -161,7 +161,7 @@ export class Game {
   // place: { x, z } to climb out of a hole, or also { ix, iz } to run in from x, z. Left out, the level picks.
   spawn(type, boss, place) {
     const L = this.level, T = RATS[type]; place ??= !boss && type !== 'monster' && Math.random() < 0.35 ? pick(L.sewers) : pick(L.alleys);
-    const r = { type, T, boss: !!boss, name: boss, scale: boss ? 1.85 : rand(0.92, 1.1), yaw: 0, y: 0, vy: 0, kx: 0, kz: 0, vx: 0, vz: 0, t: 0, anim: 'run', at: rand(), flash: 0, gore: 0, cd: rand(0.3, 1.2), id: Math.random(), tint: rand(0.8, 1.15) };
+    const r = { type, look: type, T, boss: !!boss, name: boss, scale: boss ? 1.85 : rand(0.92, 1.1), yaw: 0, y: 0, vy: 0, kx: 0, kz: 0, vx: 0, vz: 0, t: 0, anim: 'run', at: rand(), flash: 0, gore: 0, cd: rand(0.3, 1.2), id: Math.random(), tint: rand(0.8, 1.15) };
     r.r = T.r * r.scale; r.hp = r.max = boss ? 45 + 28 * this.players.length + this.heat * 3 : T.hp; r.speed = T.speed * rand(0.88, 1.12) * (1 + Math.min(this.heat, 20) * 0.012);
     if (place.ix === undefined) { const s = place; r.x = s.x + rand(-0.2, 0.2); r.z = s.z + rand(-0.2, 0.2); r.state = 'spawn'; r.y = -0.6; r.vy = rand(6, 8); r.yaw = rand(6.28); this.sound.play('scuttle', { vol: 0.3, x: r.x }); }
     else { const a = place; r.x = a.x + rand(-1, 1); r.z = a.z + rand(-1, 1); r.state = 'enter'; r.goal = { x: a.ix + rand(-1, 1), z: a.iz + rand(-1, 1) }; r.yaw = Math.atan2(r.goal.x - r.x, r.goal.z - r.z); }
@@ -265,7 +265,7 @@ export class Game {
     this.gore.spray(r.x, y, r.z, dx, dz, Math.ceil(20 * size), 5 + force * 0.3); this.gore.burst(r.x, y, r.z, Math.ceil(9 * size), 3); this.gore.pool(r.x, r.z, 1 + size * 0.7, 0.8);
     for (let i = 0; i < 1 + size * 1.2; i++) this.gore.gib(pick(['meat', 'meat', 'gut', 'rib', 'fat']), r.x, y, r.z, dx * f + rand(-2, 2), rand(2, 5), dz * f + rand(-2, 2), 0.5 + size * 0.35);
   }
-  corpse(r, cut, vx, vy, vz, spin) { const c = { type: r.type, scale: r.scale, x: r.x, y: r.y, z: r.z, vx, vy, vz, yaw: r.yaw, roll: 0, spin: spin * pick([-1, 1]), pitch: 0, cut, clip: cut ? r.anim : 'dead', at: cut ? r.at : 0, t: 0, gore: 0.5, tint: r.tint, life: rand(16, 26), acc: 0 }; this.corpses.push(c); if (this.corpses.length > 130) this.corpses.shift(); return c; }
+  corpse(r, cut, vx, vy, vz, spin) { const c = { type: r.type, look: r.look, scale: r.scale, x: r.x, y: r.y, z: r.z, vx, vy, vz, yaw: r.yaw, roll: 0, spin: spin * pick([-1, 1]), pitch: 0, cut, clip: cut ? r.anim : 'dead', at: cut ? r.at : 0, t: 0, gore: 0.5, tint: r.tint, life: rand(16, 26), acc: 0 }; this.corpses.push(c); if (this.corpses.length > 130) this.corpses.shift(); return c; }
   updateCorpses(dt) {
     for (const c of this.corpses) {
       c.t += dt; if (c.clip === 'dead') c.at = Math.min(1, c.at + dt * 4); if (c.rest) { if (c.t > c.life) c.y -= dt * 0.25; continue; }
@@ -390,8 +390,8 @@ export class Game {
   dip(o) { for (const n of this.level.narrows || []) if (o.x > n.x0 && o.x < n.x1 && Math.abs(o.z - n.z) > n.half) return 0.45; return 0; } // swimming
   draw() {
     const { m, q, v, s, e, hordes } = this;
-    for (const r of this.rats) { if (r.away) continue; q.setFromEuler(e.set(r.y > 0.1 && r.state !== 'latched' ? -r.vy * 0.06 : 0, r.yaw, 0)); const sq = r.state === 'windup' ? 1 - Math.sin(Math.min(1, r.t / r.wind) * Math.PI) * 0.15 : 1; m.compose(v.set(r.x, r.y - this.dip(r), r.z), q, s.set(r.scale, r.scale * sq, r.scale)); const hot = r.state === 'windup' ? 0.5 : 0; hordes[r.type].push(m, r.anim, r.at, { gore: r.gore, flash: r.flash * 0.6, r: r.tint * (r.boss ? 1.5 : 1) + hot, g: r.tint * (1 - hot * 0.5) * (r.boss ? 0.7 : 1), b: r.tint * (1 - hot * 0.5) * (r.boss ? 0.7 : 1) }); }
-    for (const c of this.corpses) { q.setFromEuler(e.set(c.pitch, c.yaw, c.roll)); m.compose(v.set(c.x, c.y - this.dip(c), c.z), q, s.setScalar(c.scale)); hordes[c.type].push(m, c.clip, c.at, { gore: c.gore, cut: c.cut, r: c.tint, g: c.tint * 0.9, b: c.tint * 0.9 }); }
-    for (const k of ['baby', 'rat', 'spikey', 'monster']) hordes[k].flush();
+    for (const r of this.rats) { if (r.away) continue; q.setFromEuler(e.set(r.y > 0.1 && r.state !== 'latched' ? -r.vy * 0.06 : 0, r.yaw, 0)); const sq = r.state === 'windup' ? 1 - Math.sin(Math.min(1, r.t / r.wind) * Math.PI) * 0.15 : 1; m.compose(v.set(r.x, r.y - this.dip(r), r.z), q, s.set(r.scale, r.scale * sq, r.scale)); const hot = r.state === 'windup' ? 0.5 : 0; hordes[r.look].push(m, r.anim, r.at, { gore: r.gore, flash: r.flash * (r.type === 'monster' ? 0.22 : 0.6), r: r.tint + hot, g: r.tint * (1 - hot * 0.5), b: r.tint * (1 - hot * 0.5) }); }
+    for (const c of this.corpses) { q.setFromEuler(e.set(c.pitch, c.yaw, c.roll)); m.compose(v.set(c.x, c.y - this.dip(c), c.z), q, s.setScalar(c.scale)); hordes[c.look].push(m, c.clip, c.at, { gore: c.gore, cut: c.cut, r: c.tint, g: c.tint * 0.9, b: c.tint * 0.9 }); }
+    for (const k in hordes) hordes[k].flush?.();
   }
 }

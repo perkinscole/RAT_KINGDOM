@@ -39,7 +39,7 @@ Other devices on the Wi-Fi can open only the controller page, not the game or yo
 
 ## Art
 
-The rat models, music and creature sounds are **not in this repository**, because their licences do not allow sharing them or came without one. The game reads them from the folder that contains `Characters`: either the folder this one sits in, `./art`, or wherever `ART_DIR` points. Without them it uses stand-in rats and made-up sounds.
+The rat models, music and creature sounds are **not in this repository**, because their licences do not allow sharing them or came without one. The game reads them from the folder that contains `Characters`: either the folder this one sits in, `./art`, or wherever `ART_DIR` points. Without them it uses stand-in small rats and made-up sounds. The big rats are made in code, so they always look right.
 
 Included here: `public/assets/knight.glb`, cut down from the [Quaternius](https://quaternius.com) Universal Animation Library (CC0), and [three.js](https://threejs.org) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (both MIT). Everything else you see, including the armour, town and gore, is made in code.
 
@@ -49,6 +49,7 @@ Included here: `public/assets/knight.glb`, cut down from the [Quaternius](https:
 |---|---|
 | `game.js` | Rules: knights, rats, townspeople, waves, pickups. Tune the `RATS` table to change difficulty |
 | `rats.js` | Draws the horde, and cuts rats in half |
+| `sculpt.js` | The big rats, made entirely in code: the brute, the Dinner Bell and the Lord Mayor |
 | `gore.js` | Blood, body parts, stains, lens splatter |
 | `story.js` | Runs story mode: checkpoints, speech, followers, and the words the chapter scripts are written in |
 | `chapter1.js`, `chapter2.js` | The chapters. Each stretch is a script you can read top to bottom, dialogue included |
