@@ -1,0 +1,331 @@
+// The rules: knights, rats, waves, pickups, and who hits whom.
+import * as THREE from 'three';
+import { rand, pick, clamp, damp, turn, wrap } from './util.js';
+import { Knight } from './knight.js';
+import { ARENA, ALLEYS, SEWERS, OBSTACLES } from './world.js';
+
+// hp and damage are in hearts and light sword hits.
+export const RATS = {
+  baby: { hp: 1, speed: 4.7, r: 0.26, range: 2.1, wind: 0.28, dmg: 0.5, size: 0.5, mid: 0.2, cost: 0.5, turn: 9 },
+  rat: { hp: 2, speed: 3.9, r: 0.42, range: 2.3, wind: 0.42, dmg: 1, size: 1, mid: 0.4, cost: 1, turn: 7 },
+  spikey: { hp: 4, speed: 3.3, r: 0.46, range: 3.4, wind: 0.5, dmg: 1.5, size: 1.15, mid: 0.4, cost: 2, turn: 6 },
+  monster: { hp: 14, speed: 2.3, r: 0.75, range: 2.7, wind: 0.85, dmg: 1.5, size: 2, mid: 0.6, cost: 6, turn: 3.5 },
+};
+const BOSSES = ['Fat Morris', 'The Duchess of Drains', 'Gristle', 'Big Cheese', 'Old Nibbles, Eater of Priests'];
+const JOKES = ['Mind the bits.', 'The mop budget has been exceeded.', 'Someone fetch a bigger shovel.', 'The butcher called. He is impressed.', 'That was somebody\'s mother. A rat\'s, but still.', 'Your armour will need soaking.', 'The crows send their thanks.', 'Local cat resigns in shame.', 'Tonight\'s special: stew.', 'Please do not lick the fountain.'];
+const MAX_HP = 6, MAX_ALIVE = 110;
+const ARC = { A: 1.1, B: 1.1, C: 1.35 };
+
+export class Game {
+  constructor(ctx) {
+    Object.assign(this, ctx); // scene, hordes, gore, sound, hud, camera
+    this.players = []; this.rats = []; this.corpses = []; this.pickups = []; this.kegs = []; this.queue = []; this.booms = [];
+    this.shake = 0; this.stop = 0; this.wave = 0; this.phase = 'idle'; this.timer = 0; this.combo = 0; this.comboT = 0; this.best = 0;
+    this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.s = new THREE.Vector3(); this.e = new THREE.Euler(0, 0, 0, 'YXZ');
+    this.makeMeshes();
+  }
+  makeMeshes() {
+    const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: 0.8, ...o });
+    const group = (...parts) => { const g = new THREE.Group(); for (const [geo, mat, x, y, z, rx = 0, rz = 0] of parts) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = true; g.add(m); } return g; };
+    const wedge = new THREE.CylinderGeometry(0.42, 0.42, 0.3, 8, 1, false, 0, 1.3), yellow = std(0xf2b51d, { emissive: 0x4a3000 });
+    this.models = {
+      keg: group([new THREE.CylinderGeometry(0.36, 0.36, 0.95, 10), std(0x6b2418), 0, 0.48, 0], [new THREE.CylinderGeometry(0.385, 0.385, 0.08, 10), std(0x222226), 0, 0.2, 0], [new THREE.CylinderGeometry(0.385, 0.385, 0.08, 10), std(0x222226), 0, 0.76, 0], [new THREE.BoxGeometry(0.3, 0.3, 0.05), std(0xe8dcb5), 0, 0.48, 0.35], [new THREE.CylinderGeometry(0.02, 0.02, 0.25, 5), std(0xd8c9a0, { emissive: 0xff5500 }), 0, 1.05, 0, 0, 0.3]),
+      cheese: group([wedge, yellow, 0, 0.15, -0.2], [new THREE.SphereGeometry(0.06, 7, 6), std(0xb07a08), 0.12, 0.31, 0], [new THREE.SphereGeometry(0.05, 7, 6), std(0xb07a08), 0.22, 0.31, -0.02]),
+      ale: group([new THREE.CylinderGeometry(0.17, 0.2, 0.4, 9), std(0x7a5530, { emissive: 0x201000 }), 0, 0.2, 0], [new THREE.IcosahedronGeometry(0.17, 0), std(0xfff4d8, { emissive: 0x443c28 }), 0, 0.43, 0], [new THREE.TorusGeometry(0.12, 0.03, 5, 9), std(0x3b2817), 0.22, 0.22, 0]),
+      sword: group([new THREE.BoxGeometry(0.16, 1, 0.05), std(0xcfd6e0, { metalness: 0.6, roughness: 0.3, emissive: 0x223344 }), 0, 0.75, 0, 0, 0.3], [new THREE.BoxGeometry(0.5, 0.08, 0.1), std(0xc79a3a), 0.15, 0.25, 0, 0, 0.3]),
+    };
+    this.arcGeo = [ARC.A, ARC.B, ARC.C, Math.PI].map((a) => new THREE.RingGeometry(0.75, 1, 28, 3, Math.PI / 2 - a, a * 2).rotateX(-Math.PI / 2).rotateY(Math.PI));
+    this.slashes = []; this.rings = [];
+    this.ringGeo = new THREE.RingGeometry(0.88, 1, 40).rotateX(-Math.PI / 2); this.discGeo = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
+    this.flashLight = new THREE.PointLight(0xffa040, 0, 26, 1.5); this.flashLight.position.y = 2.5; this.scene.add(this.flashLight);
+  }
+
+  // ---------- players ----------
+  addPlayer(input) {
+    const i = [0, 1, 2, 3].find((n) => !this.players.some((p) => p.i === n)); if (i === undefined) return null;
+    const knight = new Knight(i, this.scene), ring = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color: knight.info.css, transparent: true, opacity: 0.75, depthWrite: false })); ring.position.y = 0.03; ring.renderOrder = 2; this.scene.add(ring);
+    const p = { i, input, knight, ring, info: knight.info, x: (i - 1.5) * 2, z: 3.6, vx: 0, vz: 0, yaw: 0, kbx: 0, kbz: 0, stats: { kills: 0, hurt: 0, revives: 0, downs: 0, cheese: 0, latched: 0 } };
+    this.freshen(p); this.players.push(p); this.players.sort((a, b) => a.i - b.i); this.hud.roster(this.players); return p;
+  }
+  removePlayer(p) { this.unlatch(p); p.knight.remove(); p.ring.removeFromParent(); this.players = this.players.filter((q) => q !== p); this.hud.roster(this.players); if (this.phase !== 'idle') this.checkOver(); }
+  freshen(p) { Object.assign(p, { hp: MAX_HP, maxHp: MAX_HP, down: false, dead: false, bleed: 0, revive: 0, act: null, combo: 0, comboT: 0, heavyCd: 0, dodgeCd: 0, inv: 1.5, latched: 0, fast: 0, big: 0, feet: 0, step: 0, stag: 0 }); p.knight.play('Sword_Idle'); p.knight.blood.value = 0; }
+
+  start() {
+    this.clearField(); this.gore.reset(); this.wave = 0; this.combo = this.best = 0; this.kills = 0;
+    this.players.forEach((p, n) => { p.x = (n - (this.players.length - 1) / 2) * 2; p.z = 3.6; p.yaw = Math.PI; p.vx = p.vz = 0; for (const k in p.stats) p.stats[k] = 0; this.freshen(p); });
+    this.phase = 'rest'; this.timer = 2.5; this.hud.banner('The Square', 'Hold it. Hose it down later.');
+  }
+  clearField() { for (const o of [...this.pickups, ...this.kegs]) o.mesh.removeFromParent(); for (const l of [this.slashes, this.rings]) { l.forEach((o) => o.mesh.removeFromParent()); l.length = 0; } this.rats.length = this.corpses.length = this.pickups.length = this.kegs.length = this.queue.length = this.booms.length = 0; this.boss = null; this.hud.boss(null); }
+
+  updatePlayer(p, dt, rdt) {
+    const inp = p.input.poll(dt, this, p); p.out = inp;
+    if (inp.gone) { p.lost = (p.lost || 0) + dt; if (p.lost > 6) { this.removePlayer(p); return; } } else p.lost = 0;
+    for (const k of ['heavyCd', 'dodgeCd', 'inv', 'fast', 'big', 'stag', 'comboT', 'feet']) p[k] = Math.max(0, p[k] - dt);
+    const K = p.knight;
+    if (p.down) { this.updateDown(p, dt); this.poseKnight(p, dt); return; }
+    // Movement is in screen directions: the camera never turns.
+    let mx = inp.mx, mz = inp.mz; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
+    if (p.input.kind === 'bot' && (mx || mz)) [mx, mz] = this.steer(p, mx, mz, 0.4, p.i - 1.5);
+    if (p.fast > 0) { const w = Math.sin(this.time * 5) * 0.25; [mx, mz] = [mx - mz * w, mz + mx * w]; } // it is strong ale
+    if (inp.mouseAim) { const a = this.mouseGround(); if (a) inp.aim = Math.atan2(a.x - p.x, a.z - p.z); }
+    if (inp.dodge && p.dodgeCd <= 0 && (!p.act || p.act.t > 0.12)) this.dodge(p, mx, mz);
+    else if (inp.heavy && p.heavyCd <= 0 && !p.act && p.stag <= 0) this.swing(p, 'H', inp);
+    else if (inp.attack && !p.act && p.stag <= 0) this.swing(p, 'ABC'[p.comboT > 0 ? p.combo % 3 : (p.combo = 0)], inp);
+    let speed = 5.4 * (p.fast > 0 ? 1.45 : 1) * Math.max(0.45, 1 - p.latched * 0.14), k = 14;
+    const a = p.act;
+    if (a) {
+      a.t += dt;
+      if (a.kind === 'dodge') { p.vx = a.dx * 10.5 * (1 - a.t / a.dur * 0.55); p.vz = a.dz * 10.5 * (1 - a.t / a.dur * 0.55); }
+      else { speed *= a.kind === 'H' ? 0.75 : 0.42; if (!a.done && a.t >= a.hit) { a.done = true; this.strike(p, a); } }
+      if (a.t >= a.dur) { p.act = null; if (a.kind !== 'dodge' && a.kind !== 'H') { p.combo++; p.comboT = 0.45; } }
+    }
+    if (!a || a.kind !== 'dodge') { const s = p.stag > 0 ? 0.2 : 1; p.vx = damp(p.vx, mx * speed * s, k, dt); p.vz = damp(p.vz, mz * speed * s, k, dt); }
+    p.kbx = damp(p.kbx, 0, 7, dt); p.kbz = damp(p.kbz, 0, 7, dt);
+    p.x += (p.vx + p.kbx) * dt; p.z += (p.vz + p.kbz) * dt; this.collide(p, 0.38, true);
+    for (const q of this.players) if (q !== p && !q.down) { const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz); if (d < 0.75 && d > 0.001) { p.x += dx / d * (0.75 - d) * 0.5; p.z += dz / d * (0.75 - d) * 0.5; } }
+    const moving = Math.hypot(p.vx, p.vz);
+    if (a && a.kind !== 'dodge') p.yaw = turn(p.yaw, a.yaw, 30, dt); else if (moving > 0.6) p.yaw = turn(p.yaw, Math.atan2(p.vx, p.vz), 16, dt);
+    if (!a) { if (p.stag > 0) K.play('Hit_Chest', { once: true, speed: 1 }); else if (moving > 1) K.play(p.fast > 0 ? 'Sprint_Loop' : 'Jog_Fwd_Loop', { speed: clamp(moving / 4.4, 0.6, 1.6) }); else K.play('Sword_Idle', { fade: 0.18 }); }
+    // Bloody footprints.
+    if (this.gore.ground.wet(p.x, p.z) > 0.7) p.feet = 3;
+    p.step += moving * dt; if (p.step > 0.75) { p.step = 0; p.side = -(p.side || 1); if (p.feet > 0 && !(a?.kind === 'dodge')) this.gore.foot(p.x + Math.cos(p.yaw) * 0.12 * p.side, p.z - Math.sin(p.yaw) * 0.12 * p.side, p.yaw, p.feet * 0.25); }
+    for (const c of this.pickups) if (Math.hypot(c.x - p.x, c.z - p.z) < 1) this.take(p, c);
+    this.poseKnight(p, dt); void rdt;
+  }
+  poseKnight(p, dt) {
+    const K = p.knight; K.root.position.set(p.x, 0, p.z); let yaw = p.yaw; const a = p.act;
+    if (a?.kind === 'H') yaw += clamp((a.t - 0.1) / 0.5, 0, 1) * Math.PI * 4;
+    K.root.rotation.y = yaw; const s = p.big > 0 ? 1.95 : 1; K.sword.scale.setScalar(damp(K.sword.scale.x, s, 8, dt)); K.cape.rotation.x += (clamp(Math.hypot(p.vx, p.vz) * 0.1, 0, 0.7) + Math.sin(this.time * 9 + p.i) * 0.05 - (p.capeX || 0)) * 0.2; p.capeX = damp(p.capeX || 0, clamp(Math.hypot(p.vx, p.vz) * 0.1, 0, 0.7), 8, dt);
+    K.root.visible = !(p.inv > 0 && !p.down && !a && Math.sin(this.time * 38) > 0.5); K.update(dt);
+    p.ring.position.set(p.x, 0.035, p.z); const r = p.down ? 1.9 : 0.62; p.ring.scale.setScalar(damp(p.ring.scale.x, r, 10, dt)); p.ring.material.opacity = p.down ? 0.45 + Math.sin(this.time * 8) * 0.3 : 0.75; p.ring.visible = !p.dead;
+  }
+  dodge(p, mx, mz) {
+    const l = Math.hypot(mx, mz); const dx = l > 0.2 ? mx / l : Math.sin(p.yaw), dz = l > 0.2 ? mz / l : Math.cos(p.yaw);
+    p.act = { kind: 'dodge', t: 0, dur: 0.52, dx, dz }; p.dodgeCd = 0.95; p.inv = Math.max(p.inv, 0.42); p.yaw = Math.atan2(dx, dz); p.knight.play('Roll', { once: true, speed: 2.5, fade: 0.05, restart: true }); this.sound.play('miss', { vol: 0.35, rate: 0.7, x: p.x });
+    if (p.latched) { this.unlatch(p, true); this.sound.play('squeak', { x: p.x }); }
+  }
+  unlatch(p, fling) { for (const r of this.rats) if (r.state === 'latched' && r.host === p) { r.state = 'thrown'; r.t = 0; const a = rand(6.283), f = fling ? 8 : 3; r.kx = Math.cos(a) * f; r.kz = Math.sin(a) * f; r.y = 1; r.vy = 4; } p.latched = 0; }
+  swing(p, kind, inp) {
+    let yaw = inp.aim ?? (Math.hypot(inp.mx, inp.mz) > 0.25 ? Math.atan2(inp.mx, inp.mz) : p.yaw);
+    // Gentle aim help: lean towards the nearest rat already roughly in front.
+    if (kind !== 'H') { let b = null, bs = 1e9; for (const r of this.rats) { const d = Math.hypot(r.x - p.x, r.z - p.z), da = Math.abs(wrap(Math.atan2(r.x - p.x, r.z - p.z) - yaw)); if (d < 3.4 && da < (inp.aim == null ? 1.2 : 0.5) && d + da * 1.5 < bs) { bs = d + da * 1.5; b = r; } } if (b) yaw = Math.atan2(b.x - p.x, b.z - p.z); }
+    const S = { A: ['Sword_Regular_A', 1.35, 0.32, 0.11], B: ['Sword_Regular_B', 1.5, 0.35, 0.13], C: ['Sword_Regular_C', 2.3, 0.56, 0.27], H: ['Sword_Regular_B', 0.9, 0.72, 0.2] }[kind];
+    p.act = { kind, yaw, t: 0, dur: S[2], hit: S[3] }; p.knight.play(S[0], { once: true, speed: S[1], fade: 0.05, restart: true });
+    if (kind === 'H') p.heavyCd = 3; const push = kind === 'H' ? 0 : 2.4; p.kbx += Math.sin(yaw) * push; p.kbz += Math.cos(yaw) * push;
+  }
+  strike(p, a) {
+    const heavy = a.kind === 'H', big = p.big > 0, reach = (heavy ? 3 : a.kind === 'C' ? 2.7 : 2.35) * (big ? 1.55 : 1), arc = heavy ? Math.PI : ARC[a.kind], dmg = (heavy ? 4 : a.kind === 'C' ? 2 : 1) * (big ? 3 : 1), force = heavy ? 9 : a.kind === 'C' ? 8 : 4;
+    this.slashFx(p, a, reach, heavy); let n = 0;
+    for (const r of [...this.rats]) {
+      if (r.hp <= 0 || r.state === 'spawn') continue;
+      const dx = r.x - p.x, dz = r.z - p.z, d = Math.hypot(dx, dz) || 0.01; if (d > reach + r.r) continue;
+      if (d > 0.7 && Math.abs(wrap(Math.atan2(dx, dz) - a.yaw)) > arc) continue;
+      n++; this.hurtRat(r, dmg, dx / d, dz / d, force, { p, how: heavy ? 'heavy' : a.kind === 'C' ? 'launch' : 'cut' });
+    }
+    for (const k of this.kegs) if (Math.hypot(k.x - p.x, k.z - p.z) < reach + 0.4 && Math.abs(wrap(Math.atan2(k.x - p.x, k.z - p.z) - a.yaw)) < arc) this.light(k);
+    if (n) { this.sound.play('hit', { vol: 0.55, x: p.x }); this.shake = Math.min(1, this.shake + 0.08 + n * 0.02 + (heavy ? 0.2 : 0)); p.input.rumble(heavy ? 0.8 : 0.35, heavy ? 180 : 70); } else this.sound.play('miss', { vol: 0.4, rate: heavy ? 0.75 : 1, x: p.x });
+  }
+  slashFx(p, a, reach, heavy) {
+    const g = this.arcGeo[heavy ? 3 : { A: 0, B: 1, C: 2 }[a.kind]], mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: p.info.css, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    mesh.rotation.y = a.yaw; mesh.position.set(p.x, heavy ? 0.9 : 0.75 + rand(0.4), p.z); mesh.rotation.z = heavy ? 0 : rand(-0.25, 0.25); this.scene.add(mesh); this.slashes.push({ mesh, t: 0, reach, p });
+  }
+  hurtPlayer(p, dmg, dx, dz, force = 5) {
+    if (p.down || p.inv > 0) return false;
+    p.hp -= dmg; p.stats.hurt += dmg; p.inv = 0.75; p.stag = 0.18; p.act = null; p.kbx += dx * force; p.kbz += dz * force; p.knight.flash.value = 1; p.knight.play('Hit_Chest', { once: true, restart: true, fade: 0.04 });
+    this.gore.spray(p.x, 1.1, p.z, dx, dz, 12, 4); this.shake = Math.min(1, this.shake + 0.35); this.sound.play('hurt', { vol: 0.6, rate: 1 + (p.i - 1.5) * 0.08, x: p.x }); this.hud.hit(p); p.input.rumble(0.7, 160); this.combo = 0;
+    if (p.hp <= 0) this.downPlayer(p); return true;
+  }
+  downPlayer(p) {
+    this.unlatch(p); p.hp = 0; p.down = true; p.bleed = 22; p.revive = 0; p.act = null; p.stats.downs++; p.vx = p.vz = 0; p.knight.play('Death01', { once: true, speed: 1.6, restart: true }); this.gore.burst(p.x, 1, p.z, 40, 4); this.gore.pool(p.x, p.z, 2, 0.8); this.sound.play('fall', { x: p.x });
+    if (this.players.length > 1) this.hud.toast(`${p.info.name} is down! Stand over them.`, p.info.css); this.checkOver();
+  }
+  updateDown(p, dt) {
+    if (p.dead) return; p.bleed -= dt; if (Math.random() < dt * 2) this.gore.pool(p.x + rand(-0.5, 0.5), p.z + rand(-0.5, 0.5), rand(0.6, 1.4), 0.4);
+    const helpers = this.players.filter((q) => !q.down && Math.hypot(q.x - p.x, q.z - p.z) < 1.9);
+    p.revive = clamp(p.revive + (helpers.length ? dt * helpers.length / 2.4 : -dt * 0.4), 0, 1);
+    if (p.revive >= 1) { this.stand(p, 3); helpers[0].stats.revives++; this.sound.ding(); this.hud.toast(`${p.info.name} is back. Smells worse.`, p.info.css); } else if (p.bleed <= 0) { p.dead = true; this.hud.toast(`${p.info.name} is dead. Until the next wave.`, p.info.css); this.checkOver(); }
+  }
+  stand(p, hp) { p.down = p.dead = false; p.hp = hp; p.inv = 2; p.bleed = p.revive = 0; p.knight.play('LayToIdle', { once: true, speed: 2.2, restart: true }); p.act = { kind: 'up', yaw: p.yaw, t: 0, dur: 0.6, hit: 99 }; }
+  checkOver() { if ((this.phase === 'fight' || this.phase === 'rest') && this.players.every((p) => p.down)) { this.phase = 'over'; this.timer = 0; this.sound.music(false); this.sound.play('over', { vol: 0.7 }); this.onOver(); } }
+
+  // ---------- rats ----------
+  spawn(type, boss) {
+    const T = RATS[type], sewer = !boss && type !== 'monster' && Math.random() < 0.35, r = { type, T, boss: !!boss, name: boss, scale: boss ? 1.85 : rand(0.92, 1.1), yaw: 0, y: 0, vy: 0, kx: 0, kz: 0, vx: 0, vz: 0, t: 0, anim: 'run', at: rand(), flash: 0, gore: 0, cd: rand(0.3, 1.2), id: Math.random(), tint: rand(0.8, 1.15) };
+    r.r = T.r * r.scale; r.hp = r.max = boss ? 45 + 28 * this.players.length + this.wave * 3 : T.hp; r.speed = T.speed * rand(0.88, 1.12) * (1 + Math.min(this.wave, 20) * 0.012);
+    if (sewer) { const s = pick(SEWERS); r.x = s.x + rand(-0.2, 0.2); r.z = s.z + rand(-0.2, 0.2); r.state = 'spawn'; r.y = -0.6; r.vy = rand(6, 8); r.yaw = rand(6.28); this.sound.play('scuttle', { vol: 0.3, x: r.x }); }
+    else { const a = pick(ALLEYS); r.x = a.x + rand(-1, 1); r.z = a.z + rand(-1, 1); r.state = 'enter'; r.goal = { x: a.ix + rand(-1, 1), z: a.iz + rand(-1, 1) }; r.yaw = Math.atan2(r.goal.x - r.x, r.goal.z - r.z); }
+    this.rats.push(r); if (boss) { this.boss = r; this.hud.boss(r); this.sound.play('bossroar', { vol: 0.8 }); } return r;
+  }
+  target(r) { let b = null, bd = 1e9; for (const p of this.players) { if (p.down) continue; const d = Math.hypot(p.x - r.x, p.z - r.z) + (p === r.tgt ? -2 : 0); if (d < bd) { bd = d; b = p; } } return b; }
+  updateRats(dt) {
+    // Neighbour grid, so a horde of a hundred stays cheap.
+    const grid = this.grid ??= new Map(); grid.clear(); const key = (x, z) => ((x + 40) | 0) * 100 + ((z + 40) | 0);
+    for (const r of this.rats) { const k = key(r.x, r.z); let c = grid.get(k); if (!c) grid.set(k, c = []); c.push(r); }
+    const attackers = new Map(); for (const r of this.rats) if (r.state === 'windup') attackers.set(r.tgt, (attackers.get(r.tgt) || 0) + 1);
+    for (const r of this.rats) {
+      const T = r.T; r.t += dt; r.flash = Math.max(0, r.flash - dt * 7); r.cd -= dt; r.kx = damp(r.kx, 0, 6, dt); r.kz = damp(r.kz, 0, 6, dt);
+      if (!r.tgt || r.tgt.down || Math.random() < dt * 1.5) r.tgt = this.target(r);
+      const p = r.tgt, dx = p ? p.x - r.x : 0, dz = p ? p.z - r.z : 0, d = Math.hypot(dx, dz) || 1;
+      let wx = 0, wz = 0;
+      if (r.state === 'latched') { this.ride(r, dt); continue; }
+      if (r.state === 'spawn' || r.state === 'thrown') { r.vy -= 20 * dt; r.y += r.vy * dt; if (r.y <= 0 && r.vy < 0) { r.y = 0; r.vy = 0; r.state = 'chase'; r.t = 0; } if (r.state === 'spawn') { r.vx = Math.sin(r.yaw) * 3; r.vz = Math.cos(r.yaw) * 3; r.x += r.vx * dt; r.z += r.vz * dt; } }
+      else if (r.state === 'stagger') { r.anim = 'hit'; r.at += dt * 3.4; if (r.t > r.stagT) { r.state = 'chase'; r.t = 0; } }
+      else if (r.state === 'windup') {
+        r.anim = 'attack'; r.at = Math.min(0.42, r.t / r.wind * 0.42); r.yaw = turn(r.yaw, Math.atan2(dx, dz), 4, dt);
+        if (r.t > r.wind) { r.state = 'lunge'; r.t = 0; r.did = false; const big = r.type === 'monster', s = r.charge ? 12 : big ? 4 : r.type === 'spikey' ? 11 : 9; r.vx = Math.sin(r.yaw) * s; r.vz = Math.cos(r.yaw) * s; r.vy = big ? 0 : 3.4; this.sound.play('claw', { vol: 0.3, x: r.x }); }
+      } else if (r.state === 'lunge') this.lunge(r, dt);
+      else if (r.state === 'recover') { r.anim = 'idle'; r.at += dt; if (r.t > (r.type === 'monster' ? 0.9 : 0.4)) { r.state = 'chase'; r.t = 0; } }
+      else {
+        const g = r.state === 'enter' ? r.goal : null, gx = g ? g.x - r.x : dx, gz = g ? g.z - r.z : dz, gd = Math.hypot(gx, gz) || 1;
+        if (g && gd < 1) { r.state = 'chase'; r.t = 0; }
+        if (p || g) { const sway = Math.sin(this.time * 2 + r.id * 40) * 0.35 * Math.min(1, gd / 5); wx = gx / gd - gz / gd * sway; wz = gz / gd + gx / gd * sway; }
+        if (wx || wz) [wx, wz] = this.steer(r, wx, wz, r.r, r.id - 0.5);
+        const range = T.range * (r.boss ? 1.5 : 1);
+        if (r.state === 'chase' && p && r.cd <= 0) {
+          if (r.boss && d > 5 && d < 13 && Math.random() < dt * 0.7) this.windup(r, 1.1, true);
+          else if (d < range && (attackers.get(p) || 0) < 3) { attackers.set(p, (attackers.get(p) || 0) + 1); this.windup(r, T.wind); }
+        }
+        if (d < range * 0.6 && !g) { wx *= 0.15; wz *= 0.15; }
+        r.anim = Math.hypot(r.vx, r.vz) > 0.5 ? 'run' : 'idle'; r.at += dt * (r.anim === 'run' ? Math.hypot(r.vx, r.vz) * 0.62 / (T.size > 1.5 ? r.scale * 1.3 : 1) : 0.4);
+        if (Math.hypot(wx, wz) > 0.1) r.yaw = turn(r.yaw, Math.atan2(r.vx, r.vz), T.turn, dt);
+      }
+      if (r.state !== 'lunge' && r.state !== 'spawn') {
+        const wl = Math.hypot(wx, wz), sp = r.speed * Math.min(1, wl); r.vx = damp(r.vx, wl ? wx / wl * sp : 0, 8, dt); r.vz = damp(r.vz, wl ? wz / wl * sp : 0, 8, dt);
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const c = grid.get(key(r.x + i, r.z + j)); if (c) for (const q of c) { if (q === r || q.state === 'latched') continue; const ex = r.x - q.x, ez = r.z - q.z, ed = Math.hypot(ex, ez), m = (r.r + q.r) * 0.95; if (ed < m && ed > 0.001) { const push = (m - ed) * (q.r / (r.r + q.r)); r.x += ex / ed * push * Math.min(1, dt * 14); r.z += ez / ed * push * Math.min(1, dt * 14); } } }
+        r.x += (r.vx + r.kx) * dt; r.z += (r.vz + r.kz) * dt;
+      }
+      this.collide(r, r.r, r.state !== 'enter' && r.state !== 'spawn');
+      if (r.boss) this.bossThink(r, dt);
+      if (Math.random() < dt * 0.02) this.sound.play('squeak', { vol: 0.22, rate: r.type === 'monster' ? 0.55 : r.type === 'baby' ? 1.5 : 1, x: r.x });
+    }
+    this.rats = this.rats.filter((r) => r.hp > 0);
+  }
+  windup(r, wind, charge = false) { r.state = 'windup'; r.t = 0; r.wind = wind; r.at = 0; r.charge = charge; r.cd = rand(1, 2.2); r.flash = 0.35; if (r.type === 'monster') { this.sound.play('roar', { vol: 0.35, rate: r.boss ? 0.7 : 1, x: r.x }); if (!charge) this.ring(r.x + Math.sin(r.yaw) * 1.3 * r.scale, r.z + Math.cos(r.yaw) * 1.3 * r.scale, 2 * r.scale, wind, 0xff3018); } }
+  lunge(r, dt) {
+    const big = r.type === 'monster', len = r.charge ? 1 : big ? 0.3 : 0.36; r.anim = r.charge ? 'run' : 'attack'; r.at = r.charge ? r.at + dt * 4 : 0.42 + r.t / len * 0.58; r.x += r.vx * dt; r.z += r.vz * dt; if (r.vy) { r.vy -= 19 * dt; r.y = Math.max(0, r.y + r.vy * dt); }
+    if (!big || r.charge) for (const p of this.players) {
+      if (r.did || p.down || Math.hypot(p.x - r.x, p.z - r.z) > r.r + 0.55) continue;
+      if (r.type === 'baby') { if (p.inv > 0 || p.act?.kind === 'dodge' || p.latched >= 4) continue; r.state = 'latched'; r.host = p; r.slot = p.latched++; r.bite = 0.5; p.stats.latched++; this.sound.play('squeak', { rate: 1.6, x: r.x }); if (!this.toldLatch) { this.toldLatch = true; this.hud.toast('Something is on you! Dodge to shake it off.', p.info.css); } return; }
+      const l = Math.hypot(r.vx, r.vz) || 1; r.did = this.hurtPlayer(p, r.T.dmg, r.vx / l, r.vz / l, r.charge ? 14 : 6); if (r.did) this.sound.play('bite', { x: r.x });
+    }
+    if (r.t >= len) {
+      if (big && !r.charge) { const cx = r.x + Math.sin(r.yaw) * 1.1 * r.scale, cz = r.z + Math.cos(r.yaw) * 1.1 * r.scale, R = 2 * r.scale; this.shake = Math.min(1, this.shake + 0.35); this.sound.play('step', { x: r.x }); this.gore.kick(cx, cz, R + 1, 5); for (const p of this.players) { const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz) || 1; if (d < R + 0.3) this.hurtPlayer(p, r.T.dmg, dx / d, dz / d, 11); } }
+      r.state = 'recover'; r.t = 0; r.y = 0; r.vy = 0; r.vx = r.vz = 0;
+    }
+  }
+  ride(r, dt) {
+    const p = r.host, a = r.slot * 1.9 + 0.5 + p.yaw; r.x = p.x + Math.sin(a) * 0.3; r.z = p.z + Math.cos(a) * 0.3; r.y = 0.7 + (r.slot % 2) * 0.45; r.yaw = a + Math.PI; r.anim = 'attack'; r.at = 0.4 + Math.sin(this.time * 22 + r.slot) * 0.15; r.bite -= dt;
+    if (r.bite <= 0 && !p.down) { r.bite = 1.3; if (p.inv <= 0) { p.hp -= r.T.dmg; p.stats.hurt += r.T.dmg; p.knight.flash.value = 0.8; this.hud.hit(p); this.gore.spray(r.x, r.y, r.z, Math.sin(a), Math.cos(a), 7, 2.5); this.sound.play('bite', { vol: 0.6, rate: 1.4, x: r.x }); if (p.hp <= 0) this.downPlayer(p); } }
+  }
+  bossThink(r) { const f = r.hp / r.max; r.next ??= 0.75; if (f < r.next) { r.next -= 0.25; this.sound.play('bossroar', { vol: 0.7, rate: 1.2 }); this.hud.toast(pick(['It calls its children.', 'Oh good, there are more.', 'The babies are upset.'])); for (let i = 0; i < 5 + this.players.length * 2; i++) this.queue.push('baby'); this.shake = 0.6; } }
+  hurtRat(r, dmg, dx, dz, force, { p = null, how = 'cut' } = {}) {
+    if (r.hp <= 0) return; r.hp -= dmg; r.flash = 0.8; r.gore = Math.min(0.55, r.gore + 0.16); const T = r.T;
+    if (r.hp <= 0) { this.killRat(r, dx, dz, force, p, how, dmg); return; }
+    this.gore.spray(r.x, T.mid * r.scale + r.y, r.z, dx, dz, 9, 3.5 + force * 0.25); this.sound.squelch(0.7); const heft = r.type === 'monster' ? (r.boss ? 0.08 : 0.25) : 1; r.kx += dx * force * 1.6 * heft; r.kz += dz * force * 1.6 * heft;
+    if (r.state === 'latched') { r.host.latched--; r.state = 'thrown'; r.vy = 3; return; }
+    if (heft === 1 || (how === 'heavy' && !r.boss && r.state !== 'windup')) { r.state = 'stagger'; r.t = 0; r.at = 0; r.stagT = 0.3; r.y = 0; }
+  }
+  killRat(r, dx, dz, force, p, how, dmg) {
+    const T = r.T, size = T.size * r.scale, y = T.mid * r.scale + r.y; if (r.state === 'latched') r.host.latched--; this.kills++; if (p) p.stats.kills++; this.combo++; this.comboT = 3; this.best = Math.max(this.best, this.combo);
+    this.sound.squelch(size); this.sound.play('flesh', { vol: 0.5, x: r.x }); if (Math.random() < 0.5) this.sound.play('squeak', { vol: 0.5, rate: r.type === 'monster' ? 0.6 : 1.1, x: r.x });
+    if (p) { p.knight.blood.value = Math.min(1, p.knight.blood.value + 0.035 * size); }
+    if (Math.random() < 0.1 + size * 0.05) this.gore.lens.add(r.boss ? 14 : 1 + (size > 1.5 ? 3 : 0), size > 1.5 ? 1.5 : 1);
+    this.stop = Math.max(this.stop, r.boss ? 0.35 : size > 1.5 ? 0.09 : how === 'heavy' ? 0.05 : 0.025);
+    const pop = r.boss || how === 'boom' || (how === 'heavy' && Math.random() < 0.55) || dmg > r.T.hp * 2.5 || (r.type === 'baby' && Math.random() < 0.5);
+    if (pop) { this.gore.explode(r.x, y, r.z, size * (r.boss ? 2.4 : 1), dx, dz, force * 0.75 + 1); this.sound.play('gob', { vol: 0.5, x: r.x }); }
+    else if (how === 'launch') { this.corpse(r, null, dx * force * 1.4, 5.5, dz * force * 1.4, 9); this.gore.spray(r.x, y, r.z, dx, dz, 22, 7); this.gore.pool(r.x, r.z, 1.2 * size + 0.4); }
+    else this.slice(r, dx, dz, force);
+    if (r.boss) { this.boss = null; this.hud.boss(null); this.shake = 1; this.hud.banner(`${r.name} is soup`, pick(JOKES)); for (let i = 0; i < 4; i++) this.drop(i ? pick(['cheese', 'ale', 'sword']) : 'cheese', r.x + rand(-2, 2), r.z + rand(-2, 2)); }
+    else if (r.type === 'monster') this.shake = Math.min(1, this.shake + 0.4);
+    if (!r.boss && Math.random() < (r.type === 'monster' ? 0.6 : 0.045)) this.drop(Math.random() < 0.6 ? 'cheese' : pick(['ale', 'sword']), r.x, r.z);
+  }
+  // Two copies of the rat, each missing the other's half.
+  slice(r, dx, dz, force) {
+    const k = { baby: 0.42, rat: 1, spikey: 1, monster: 1.29 }[r.type], head = Math.random() < 0.4, n = new THREE.Vector3(rand(-0.35, 0.35), rand(-0.5, 0.5), 1).normalize(), z0 = (head ? 0.3 : rand(-0.12, 0.12)) * k, w = -(n.z * z0 + n.y * 0.35 * k), a = r.yaw, f = force * 0.45;
+    const fx = Math.sin(a), fz = Math.cos(a), size = r.T.size * r.scale;
+    const front = this.corpse(r, new THREE.Vector4(n.x, n.y, n.z, w), dx * f + fx * rand(1.5, 3), rand(3, head ? 7 : 4.5), dz * f + fz * rand(1.5, 3), rand(4, head ? 15 : 9)), back = this.corpse(r, new THREE.Vector4(-n.x, -n.y, -n.z, -w), dx * f * 0.6 - fx * rand(0.5, 1.6), rand(1, 2.5), dz * f * 0.6 - fz * rand(0.5, 1.6), rand(1, 4));
+    this.gore.jet(back, fx, fz, rand(0.8, 1.6)); if (Math.random() < 0.5) this.gore.jet(front, -fx, -fz, 0.8); const y = r.T.mid * r.scale + r.y;
+    this.gore.spray(r.x, y, r.z, dx, dz, Math.ceil(20 * size), 5 + force * 0.3); this.gore.burst(r.x, y, r.z, Math.ceil(9 * size), 3); this.gore.pool(r.x, r.z, 1 + size * 0.7, 0.8);
+    for (let i = 0; i < 1 + size * 1.2; i++) this.gore.gib(pick(['meat', 'meat', 'gut', 'rib', 'fat']), r.x, y, r.z, dx * f + rand(-2, 2), rand(2, 5), dz * f + rand(-2, 2), 0.5 + size * 0.35);
+  }
+  corpse(r, cut, vx, vy, vz, spin) { const c = { type: r.type, scale: r.scale, x: r.x, y: r.y, z: r.z, vx, vy, vz, yaw: r.yaw, roll: 0, spin: spin * pick([-1, 1]), pitch: 0, cut, clip: cut ? r.anim : 'dead', at: cut ? r.at : 0, t: 0, gore: 0.5, tint: r.tint, life: rand(16, 26), acc: 0 }; this.corpses.push(c); if (this.corpses.length > 130) this.corpses.shift(); return c; }
+  updateCorpses(dt) {
+    for (const c of this.corpses) {
+      c.t += dt; if (c.clip === 'dead') c.at = Math.min(1, c.at + dt * 4); if (c.rest) { if (c.t > c.life) c.y -= dt * 0.25; continue; }
+      c.vy -= 18 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; if (c.cut) c.roll += c.spin * dt; else if (c.y > 0.05) c.pitch += c.spin * dt * 0.7;
+      const o = { x: c.x, z: c.z }; this.collide(o, 0.3, false); if (o.x !== c.x || o.z !== c.z) { c.vx *= -0.3; c.vz *= -0.3; c.x = o.x; c.z = o.z; }
+      if (c.y <= 0) { c.y = 0; const v = Math.hypot(c.vx, c.vz); if (c.vy < -3) { this.gore.pool(c.x, c.z, 0.9 * RATS[c.type].size + 0.4, 0.6); this.gore.burst(c.x, 0.1, c.z, 5, 2); } c.vy *= -0.28; c.vx *= 0.6; c.vz *= 0.6; c.spin *= 0.45; c.acc += v * dt; if (v > 0.6) this.gore.smear(c.x, c.z, Math.atan2(c.vz, c.vx), 0.7); if (v < 0.35 && Math.abs(c.vy) < 1) { c.rest = true; c.y = 0; if (c.cut) c.roll = Math.round(c.roll / (Math.PI / 2)) * (Math.PI / 2) + rand(-0.15, 0.15); else c.pitch = 0; const lift = c.cut ? Math.abs(Math.sin(c.roll)) * 0.16 + (Math.cos(c.roll) < -0.5 ? 0.55 : 0) : 0; c.y = lift * RATS[c.type].size * c.scale * 0.9; } }
+    }
+    this.corpses = this.corpses.filter((c) => c.y > -1 || !c.rest);
+  }
+
+  // ---------- field ----------
+  // Bends a direction around anything solid in the way. bias breaks the tie when it is dead ahead.
+  steer(o, wx, wz, r, bias) {
+    for (const b of OBSTACLES) {
+      const ox = b.x - o.x, oz = b.z - o.z, d = Math.hypot(ox, oz), into = (ox * wx + oz * wz) / d; if (d > b.r + r + 1.3 || into <= 0) continue;
+      const along = (ox * wz - oz * wx) / d, side = Math.abs(along) < 0.15 ? Math.sign(bias) || 1 : Math.sign(along), k = Math.min(1, (b.r + r + 1.3 - d) / 0.9);
+      wx += (-ox / d * into - oz / d * side * 0.9) * k; wz += (-oz / d * into + ox / d * side * 0.9) * k;
+    }
+    return [wx, wz];
+  }
+  collide(o, r, bound) {
+    for (const b of OBSTACLES) { const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), m = b.r + r; if (d < m) { o.x = b.x + (dx / (d || 1)) * m; o.z = b.z + (dz / (d || 1)) * m; } }
+    if (bound) { o.x = clamp(o.x, -ARENA.x + r, ARENA.x - r); o.z = clamp(o.z, -ARENA.z + r, ARENA.z - r); }
+  }
+  ring(x, z, r, life, color) { const mesh = new THREE.Mesh(this.discGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false })); mesh.position.set(x, 0.04, z); mesh.scale.setScalar(r); mesh.renderOrder = 1; this.scene.add(mesh); this.rings.push({ mesh, t: 0, life }); }
+  drop(kind, x, z) { const mesh = this.models[kind].clone(); const o = { x, z }; this.collide(o, 0.5, true); mesh.position.set(o.x, 0.3, o.z); this.scene.add(mesh); this.pickups.push({ kind, x: o.x, z: o.z, mesh, t: 0 }); }
+  take(p, c) {
+    if (c.kind === 'cheese') { if (p.hp >= p.maxHp) return; p.hp = Math.min(p.maxHp, p.hp + 2); p.stats.cheese++; this.sound.munch(); this.hud.toast(pick(['Found cheese on the floor. Ate it.', 'Five second rule.', 'Tastes like victory. And rat.']), p.info.css); }
+    if (c.kind === 'ale') { p.fast = 10; this.sound.munch(); this.hud.toast(`${p.info.name} drank the questionable ale`, p.info.css); }
+    if (c.kind === 'sword') { p.big = 10; this.sound.ding(); this.hud.toast(`${p.info.name} is compensating for something`, p.info.css); }
+    c.gone = true; c.mesh.removeFromParent(); this.pickups = this.pickups.filter((q) => !q.gone);
+  }
+  addKegs() { const spots = [[-13, 0.5], [13, 1.5], [-3.6, 8.4], [4, 8.6], [-3.6, -7.6], [3.9, -7.8], [-12.6, 5], [13.2, -3.6]].filter(([x, z]) => !this.kegs.some((k) => Math.hypot(k.x - x, k.z - z) < 1)); while (this.kegs.length < 4 && spots.length) { const [x, z] = spots.splice((Math.random() * spots.length) | 0, 1)[0], mesh = this.models.keg.clone(); mesh.position.set(x, 0, z); this.scene.add(mesh); this.kegs.push({ x, z, mesh, fuse: null }); } }
+  light(k, t = 0.75) { if (k.fuse === null) { k.fuse = t; this.ring(k.x, k.z, 4.2, t, 0xff7a18); } }
+  boom(k) {
+    const R = 4.2; k.mesh.removeFromParent(); this.sound.boom(); this.shake = 1; this.stop = Math.max(this.stop, 0.06); this.flashLight.position.set(k.x, 2.5, k.z); this.flashLight.intensity = 900;
+    const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshBasicMaterial({ color: 0xffb84a, transparent: true })); ball.position.set(k.x, 0.6, k.z); this.scene.add(ball); this.booms.push({ mesh: ball, t: 0 }); this.gore.kick(k.x, k.z, 6, 12);
+    for (const c of this.corpses) { const d = Math.hypot(c.x - k.x, c.z - k.z); if (d < 5) { c.rest = false; c.vx = (c.x - k.x) / (d || 1) * 7; c.vz = (c.z - k.z) / (d || 1) * 7; c.vy = rand(4, 9); c.spin = rand(-10, 10); } }
+    for (const r of [...this.rats]) { const dx = r.x - k.x, dz = r.z - k.z, d = Math.hypot(dx, dz) || 1; if (d < R + r.r) this.hurtRat(r, 12, dx / d, dz / d, 11, { how: 'boom' }); }
+    for (const p of this.players) { const dx = p.x - k.x, dz = p.z - k.z, d = Math.hypot(dx, dz) || 1; if (d < R * 0.75) this.hurtPlayer(p, 1, dx / d, dz / d, 15); }
+    for (const o of this.kegs) if (o !== k && Math.hypot(o.x - k.x, o.z - k.z) < R + 1) this.light(o, 0.18);
+  }
+  updateField(dt) {
+    for (const c of this.pickups) { c.t += dt; c.mesh.rotation.y += dt * 2; c.mesh.position.y = 0.35 + Math.sin(c.t * 3) * 0.1; c.mesh.visible = c.t < 14 || Math.sin(c.t * 20) > 0; if (c.t > 18) { c.gone = true; c.mesh.removeFromParent(); } } this.pickups = this.pickups.filter((c) => !c.gone);
+    const blown = []; for (const k of this.kegs) if (k.fuse !== null) { k.fuse -= dt; k.mesh.scale.setScalar(1 + Math.sin(k.fuse * 50) * 0.07); if (k.fuse <= 0) blown.push(k); } if (blown.length) { this.kegs = this.kegs.filter((k) => !blown.includes(k)); blown.forEach((k) => this.boom(k)); }
+    for (const s of this.slashes) { s.t += dt; const f = s.t / 0.16; s.mesh.scale.setScalar(s.reach * (0.75 + f * 0.25)); s.mesh.material.opacity = 0.6 * (1 - f); if (f >= 1) { s.mesh.material.dispose(); s.mesh.removeFromParent(); } } this.slashes = this.slashes.filter((s) => s.t < 0.16);
+    for (const r of this.rings) { r.t += dt; r.mesh.material.opacity = 0.12 + 0.3 * r.t / r.life; if (r.t >= r.life) { r.mesh.material.dispose(); r.mesh.removeFromParent(); } } this.rings = this.rings.filter((r) => r.t < r.life);
+    for (const b of this.booms) { b.t += dt; const f = b.t / 0.35; b.mesh.scale.setScalar(1 + f * 3.4); b.mesh.material.opacity = 0.9 * (1 - f); b.mesh.material.color.setHSL(0.1 - f * 0.09, 1, 0.65 - f * 0.35); if (f >= 1) { b.mesh.geometry.dispose(); b.mesh.material.dispose(); b.mesh.removeFromParent(); } } this.booms = this.booms.filter((b) => b.t < 0.35);
+    this.flashLight.intensity = damp(this.flashLight.intensity, 0, 9, dt);
+  }
+
+  // ---------- waves ----------
+  nextWave() {
+    const w = ++this.wave, crowd = 0.55 + 0.45 * this.players.length; for (const p of this.players) if (p.down) this.stand(p, 3); this.addKegs(); this.queue.length = 0;
+    let budget = (5 + w * 3.2) * crowd; const kinds = ['rat', 'rat', 'baby', 'baby']; if (w >= 3) kinds.push('spikey'); if (w >= 6) kinds.push('spikey', 'rat'); if (w >= 4) kinds.push('monster');
+    if (w % 5 === 0) { budget *= 0.6; this.spawn('monster', BOSSES[(w / 5 - 1) % BOSSES.length]); this.hud.banner(this.boss.name, `Wave ${w}. It has been eating well.`); } else this.hud.banner(`Wave ${w}`, w === 1 ? 'Here they come.' : pick(JOKES));
+    let big = 0; while (budget > 0) { let k = pick(kinds); if (k === 'monster' && ++big > 1 + w / 4) k = 'rat'; budget -= RATS[k].cost; this.queue.push(k); }
+    this.sound.horn(); this.spawnT = 0.5; this.phase = 'fight';
+  }
+  updateWaves(dt) {
+    if (this.phase === 'rest') { this.timer -= dt; if (this.timer <= 0) this.nextWave(); return; }
+    if (this.phase !== 'fight') return;
+    this.spawnT -= dt; if (this.queue.length && this.spawnT <= 0 && this.rats.length < MAX_ALIVE) { const n = Math.min(this.queue.length, 1 + (Math.random() * (1 + this.wave / 3)) | 0 || 1); for (let i = 0; i < n; i++) this.spawn(this.queue.pop()); this.spawnT = rand(0.25, 1.1) * Math.max(0.3, 1 - this.wave * 0.05); }
+    if (!this.queue.length && !this.rats.length) { this.phase = 'rest'; this.timer = 4.5; this.sound.ding(); this.drop('cheese', rand(-4, 4), rand(4, 8)); for (const p of this.players) if (!p.down) p.hp = Math.min(p.maxHp, p.hp + 1); this.hud.toast('Quiet. Too quiet.'); }
+  }
+  mouseGround() { const m = this.input.mouse, v = this.v.set(m.x, m.y, 0.5).unproject(this.camera).sub(this.camera.position); if (v.y >= 0) return null; const t = -this.camera.position.y / v.y; return { x: this.camera.position.x + v.x * t, z: this.camera.position.z + v.z * t }; }
+
+  // One step. Hits briefly slow time, which is what makes them feel heavy.
+  update(rdt) {
+    this.stop = Math.max(0, this.stop - rdt); const dt = this.stop > 0 ? rdt * 0.08 : rdt; this.time = (this.time || 0) + dt; this.shake = Math.max(0, this.shake - rdt * 1.6); this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
+    for (const p of [...this.players]) this.updatePlayer(p, dt, rdt);
+    this.updateRats(dt); this.updateCorpses(dt); this.updateField(dt); this.updateWaves(dt); this.gore.update(dt); this.draw(); this.hud.update(this);
+  }
+  draw() {
+    const { m, q, v, s, e, hordes } = this;
+    for (const r of this.rats) { q.setFromEuler(e.set(r.y > 0.1 && r.state !== 'latched' ? -r.vy * 0.06 : 0, r.yaw, 0)); const sq = r.state === 'windup' ? 1 - Math.sin(Math.min(1, r.t / r.wind) * Math.PI) * 0.15 : 1; m.compose(v.set(r.x, r.y, r.z), q, s.set(r.scale, r.scale * sq, r.scale)); const hot = r.state === 'windup' ? 0.5 : 0; hordes[r.type].push(m, r.anim, r.at, { gore: r.gore, flash: r.flash * 0.6, r: r.tint * (r.boss ? 1.5 : 1) + hot, g: r.tint * (1 - hot * 0.5) * (r.boss ? 0.7 : 1), b: r.tint * (1 - hot * 0.5) * (r.boss ? 0.7 : 1) }); }
+    for (const c of this.corpses) { q.setFromEuler(e.set(c.pitch, c.yaw, c.roll)); m.compose(v.set(c.x, c.y, c.z), q, s.setScalar(c.scale)); hordes[c.type].push(m, c.clip, c.at, { gore: c.gore, cut: c.cut, r: c.tint, g: c.tint * 0.9, b: c.tint * 0.9 }); }
+    for (const k of ['baby', 'rat', 'spikey', 'monster']) hordes[k].flush();
+  }
+}
