@@ -1,0 +1,65 @@
+// The controller page. Sends the state of the pad whenever it changes, and once a second to stay alive.
+const $ = (id) => document.getElementById(id);
+const key = new URLSearchParams(location.search).get('k') || '';
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join('');
+// The id lets a phone that went to sleep come back as the same knight.
+let id; try { id = localStorage.ratPhone ||= newId(); } catch { id = newId(); }
+
+const s = { x: 0, y: 0, a: 0, h: 0, an: 0, hn: 0, dn: 0, sn: 0 };
+let ws, dirty = false, lastSent = 0, stopped = false, retry = 0, me = null;
+
+const WORDS = {
+  old: 'That code is from an earlier game. Scan the new one on the big screen.', bad: 'Something went wrong. Scan the code on the big screen again.', full: 'Too many phones are connected.', moved: 'This phone is playing in another tab.',
+};
+function message(text, again = false) { $('msg').hidden = !text; $('text').textContent = text || ''; $('again').hidden = !again; }
+
+function connect() {
+  clearTimeout(retry); stopped = false;
+  const w = ws = new WebSocket(`ws://${location.host}/ws/phone?k=${encodeURIComponent(key)}&id=${id}`);
+  w.onopen = () => { if (w === ws) dirty = true; };
+  w.onmessage = (e) => { if (w === ws) receive(JSON.parse(e.data)); };
+  w.onclose = () => { if (w !== ws || stopped) return; release(); message('Lost the game. Trying again.'); retry = setTimeout(connect, 1200); };
+}
+function receive(m) {
+  if (m.t === 'bye') { stopped = true; message(WORDS[m.reason] || WORDS.bad, m.reason === 'full' || m.reason === 'moved'); return; }
+  if (m.t === 'buzz') { navigator.vibrate?.(m.ms); return; }
+  if (m.t === 'nogame') { message('The game is not open. It will connect when it is.'); return; }
+  if (m.t === 'wait') { me = null; $('start').hidden = $('pad').hidden = true; message(m.full ? 'All four knights are taken. You are next.' : 'Waiting for the lobby.'); return; }
+  if (m.t !== 'me') return;
+  me = m; message(''); $('pad').hidden = false; document.documentElement.style.setProperty('--c', m.color); $('name').textContent = m.name;
+  $('hearts').innerHTML = Array.from({ length: m.max }, (_, i) => `<i style="--f:${Math.max(0, Math.min(1, m.hp - i)) * 100}%"></i>`).join('');
+  $('spin').classList.toggle('ready', m.ready); $('dodge').classList.toggle('now', m.latched && !m.down);
+  const play = m.mode === 'play'; $('note').textContent = !play ? '' : m.dead ? 'Dead until the next wave' : m.down ? 'You are down. Call for help!' : m.latched ? 'Dodge! Baby on board' : '';
+  $('start').hidden = play; $('start').textContent = { lobby: 'Start the fight', over: 'Go again', paused: 'Carry on' }[m.mode] || 'Start';
+}
+const send = () => { if (ws?.readyState === 1) { ws.send(JSON.stringify(s)); lastSent = performance.now(); dirty = false; } };
+(function loop() { if (dirty) send(); requestAnimationFrame(loop); })();
+setInterval(() => { if (performance.now() - lastSent > 900) send(); }, 300);
+
+// Stick: starts wherever the thumb lands.
+const area = $('stick'), base = $('base'), knob = $('knob'), R = 58; let finger = null, cx = 0, cy = 0;
+function drag(e) {
+  let dx = (e.clientX - cx) / R, dy = (e.clientY - cy) / R; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; }
+  knob.style.transform = `translate(${dx * R}px, ${dy * R}px)`; const live = l > 0.18; const q = (v) => (live ? Math.round(v * 50) / 50 : 0);
+  if (q(dx) !== s.x || q(dy) !== s.y) { s.x = q(dx); s.y = q(dy); dirty = true; }
+}
+function letGo() { finger = null; s.x = s.y = 0; dirty = true; base.classList.remove('on'); base.style.left = base.style.top = knob.style.transform = ''; }
+area.addEventListener('pointerdown', (e) => {
+  if (finger !== null) return; finger = e.pointerId; area.setPointerCapture(finger); const r = area.getBoundingClientRect(); cx = e.clientX; cy = e.clientY;
+  base.style.left = cx - r.left + 'px'; base.style.top = cy - r.top + 'px'; base.classList.add('on'); $('hint').hidden = true; drag(e);
+});
+area.addEventListener('pointermove', (e) => { if (e.pointerId === finger) drag(e); });
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) area.addEventListener(t, (e) => { if (e.pointerId === finger) letGo(); });
+
+for (const b of document.querySelectorAll('[data-b]')) {
+  const k = b.dataset.b, off = () => { b.classList.remove('on'); if (k in s && s[k]) { s[k] = 0; dirty = true; } };
+  b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); b.classList.add('on'); s[k + 'n']++; if (k in s) s[k] = 1; send(); navigator.vibrate?.(8); });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, off);
+}
+$('start').addEventListener('click', () => { s.sn++; send(); });
+$('again').addEventListener('click', () => { message('Connecting'); connect(); });
+function release() { letGo(); s.a = s.h = 0; document.querySelectorAll('.on').forEach((b) => b.classList.remove('on')); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) { release(); send(); } else if (!stopped && ws.readyState > 1) connect(); });
+for (const t of ['contextmenu', 'touchmove', 'gesturestart', 'dblclick']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+if (document.documentElement.requestFullscreen) { $('full').hidden = false; $('full').addEventListener('click', () => document.documentElement.requestFullscreen().then(() => screen.orientation?.lock?.('landscape')).catch(() => {})); document.addEventListener('fullscreenchange', () => { $('full').hidden = !!document.fullscreenElement; }); }
+connect();

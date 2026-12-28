@@ -7,6 +7,7 @@ import { World } from './world.js';
 import { Sound } from './audio.js';
 import { Game } from './game.js';
 import { Hud } from './hud.js';
+import { Phones } from './phones.js';
 import { clamp, damp, rand } from './util.js';
 
 const $ = (id) => document.getElementById(id);
@@ -21,6 +22,7 @@ const hud = new Hud(), input = new Input(canvas), sound = new Sound(), gore = ne
 let loaded = 0; const step = () => { $('loadbar').style.width = Math.min(100, (++loaded / 10) * 100) + '%'; };
 const [hordes] = await Promise.all([loadRats(scene, step), loadKnights().then(step)]);
 const game = new Game({ scene, hordes, gore, sound, hud, camera, input });
+const phones = new Phones(input);
 let mode = 'title', paused = false, overT = 0, bots = 0;
 const video = $('teaser'), hasTeaser = (await fetch('/original/Plague_Teaser.mp4', { method: 'HEAD' })).ok;
 
@@ -43,8 +45,8 @@ function updateCamera(dt, t) {
 }
 
 function frame(dt, t) {
-  const pads = [...navigator.getGamepads()].filter(Boolean), start = input.hit('Enter') || pads.some((g) => g.buttons[9]?.pressed), startEdge = start && !frame.held; frame.held = pads.some((g) => g.buttons[9]?.pressed);
-  const wants = input.joiners(), any = input.anyPress || (wants.length && !frame.any); frame.any = wants.length > 0;
+  const pads = [...navigator.getGamepads()].filter(Boolean), tapped = input.phoneStart(), start = input.hit('Enter') || pads.some((g) => g.buttons[9]?.pressed), startEdge = (start && !frame.held) || tapped; frame.held = pads.some((g) => g.buttons[9]?.pressed);
+  const wants = input.joiners(), pushing = wants.some((d) => d.kind !== 'phone'), any = input.anyPress || tapped || (pushing && !frame.any); frame.any = pushing;
   if (input.anyPress) sound.unlock();
   if (input.hit('KeyM')) hud.toast(sound.toggle() ? 'Sound off' : 'Sound on');
   if (mode === 'title' && any) { if (hasTeaser) { go('video'); video.currentTime = 0; video.play().catch(endVideo); } else go('lobby'); }
@@ -52,6 +54,7 @@ function frame(dt, t) {
   else if (mode === 'lobby') {
     if (startEdge && game.players.length) begin(); else for (const d of wants) join(d);
     if (input.hit('KeyB') && mode === 'lobby') join(new Bot(bots++)); if (input.hit('Backspace') && game.players.length) { game.removePlayer(game.players.at(-1)); hud.lobby(game.players); }
+    for (const p of [...game.players]) if (p.input.kind === 'phone' && p.input.silent && performance.now() - p.input.heard > 8000) { game.removePlayer(p); hud.lobby(game.players); }
   } else if (mode === 'play') {
     if (game.phase === 'over') { overT += dt; if (overT > 2.2) { hud.over(game); go('over'); overT = 0; } }
     else { if (input.hit('Escape') || input.hit('KeyP') || (startEdge && !input.hit('Enter'))) { paused = !paused; $('pause').hidden = !paused; } if (!paused) for (const d of wants) join(d); if (paused && input.hit('KeyQ')) { paused = false; $('pause').hidden = true; game.clearField(); game.phase = 'idle'; for (const p of game.players) game.freshen(p); go('lobby'); } }
@@ -61,6 +64,7 @@ function frame(dt, t) {
     else { game.time = t; for (const p of game.players) { p.x = damp(p.x, (p.i - 1.5) * 2, 6, dt); p.z = 3.6; p.yaw = 0; p.inv = 0; p.vx = p.vz = 0; p.knight.play(Math.floor(t / 4 + p.i) % 5 === 0 ? 'Dance_Loop' : 'Sword_Idle', { fade: 0.3 }); game.poseKnight(p, dt); } gore.update(dt); game.draw(); }
     world.update(dt, game.wave);
   }
+  phones.update(game, mode, paused);
   updateCamera(dt, t); input.endFrame();
 }
 
@@ -69,5 +73,5 @@ if (!hordes.real) hud.toast('Art folder not found: using stand-in rats.');
 let last = performance.now(), t = 0;
 const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; frame(dt, t); renderer.render(scene, camera); };
 // ?test hands the clock to a script, for automated checks.
-if (params.has('test')) window.rk = { game, gore, sound, input, Bot, join, begin, go, renderer, camera, step: (dt) => { t += dt; frame(dt, t); }, render: () => renderer.render(scene, camera), mode: () => mode };
+if (params.has('test')) window.rk = { phones, game, gore, sound, input, Bot, join, begin, go, renderer, camera, step: (dt) => { t += dt; frame(dt, t); }, render: () => renderer.render(scene, camera), mode: () => mode };
 else renderer.setAnimationLoop(loop);

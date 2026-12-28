@@ -59,7 +59,7 @@ export class Game {
 
   updatePlayer(p, dt, rdt) {
     const inp = p.input.poll(dt, this, p); p.out = inp;
-    if (inp.gone) { p.lost = (p.lost || 0) + dt; if (p.lost > 6) { this.removePlayer(p); return; } } else p.lost = 0;
+    if (inp.gone) { p.lost = (p.lost || 0) + dt; if (p.lost > (p.input.patience || 6)) { this.removePlayer(p); return; } } else p.lost = 0;
     for (const k of ['heavyCd', 'dodgeCd', 'inv', 'fast', 'big', 'stag', 'comboT', 'feet']) p[k] = Math.max(0, p[k] - dt);
     const K = p.knight;
     if (p.down) { this.updateDown(p, dt); this.poseKnight(p, dt); return; }

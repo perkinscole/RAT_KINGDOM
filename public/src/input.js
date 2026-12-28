@@ -1,5 +1,4 @@
 // Every way to control a knight gives the same thing: move, aim, and three buttons.
-// Phones (step 2) will be one more class here.
 const DEAD = 0.22;
 
 class Pad {
@@ -46,6 +45,27 @@ class Keyboard {
   rumble() {}
 }
 
+// Presses arrive as running counts, so a tap that starts and ends between two frames is never lost.
+export class PhonePad {
+  constructor(id, send) { this.kind = 'phone'; this.id = 'phone' + id; this.label = 'Phone'; this.patience = 25; this.send = send; this.open = true; this.heard = performance.now(); this.s = { x: 0, y: 0, a: 0, h: 0, an: 0, hn: 0, dn: 0, sn: 0 }; this.seen = null; this.starts = 0; this.last = ''; }
+  receive(m) {
+    const n = (v) => (Number.isFinite(v) ? v : 0); this.heard = performance.now();
+    const s = { x: n(m.x), y: n(m.y), a: m.a ? 1 : 0, h: m.h ? 1 : 0, an: n(m.an), hn: n(m.hn), dn: n(m.dn), sn: n(m.sn) }, l = Math.hypot(s.x, s.y); if (l > 1) { s.x /= l; s.y /= l; }
+    if (!this.seen) this.seen = { ...s }; if (s.sn !== this.seen.sn) { this.starts++; this.seen.sn = s.sn; } this.s = s;
+  }
+  // A page that reloads starts counting from zero again.
+  rejoin() { this.open = true; this.heard = performance.now(); this.seen = null; this.last = ''; this.s = { ...this.s, x: 0, y: 0, a: 0, h: 0 }; }
+  get silent() { return !this.open || performance.now() - this.heard > 3500; }
+  poll() {
+    if (this.silent) return { gone: true, mx: 0, mz: 0 };
+    const s = this.s, o = this.seen ??= { ...s }, tap = (k) => { const hit = s[k] !== o[k]; o[k] = s[k]; return hit; };
+    if (performance.now() - this.heard > 1500) return { mx: 0, mz: 0 }; // lost for a moment: stand still rather than run off
+    return { mx: s.x, mz: s.y, aim: null, attack: tap('an') || !!s.a, heavy: tap('hn') || !!s.h, dodge: tap('dn') };
+  }
+  rumble(strength, ms) { this.send({ t: 'buzz', ms: Math.round(ms * (0.4 + strength * 0.6)) }); }
+  show(state) { const j = JSON.stringify(state); if (j !== this.last) { this.last = j; this.send(state); } }
+}
+
 // A computer-controlled friend. Also how the game is tested.
 export class Bot {
   constructor(n) { this.kind = 'bot'; this.id = 'bot' + n; this.label = 'Bot'; this.t = Math.random() * 9; }
@@ -73,6 +93,7 @@ export class Input {
   constructor(el) {
     this.keyboards = [new Keyboard(0), new Keyboard(1)];
     this.pads = new Map();
+    this.phones = new Map();
     this.anyPress = false;
     addEventListener('keydown', (e) => {
       if (e.repeat) return;
@@ -96,9 +117,11 @@ export class Input {
       if (!this.pads.has(g.index)) this.pads.set(g.index, new Pad(g.index));
       if (g.buttons.some((b) => b.pressed)) { out.push(this.pads.get(g.index)); }
     }
+    for (const p of this.phones.values()) if (p.open) out.push(p);
     if (pressed.has('Mouse') || pressed.has('Space') || pressed.has('KeyJ')) out.push(this.keyboards[0]);
     if (pressed.has('Comma') || pressed.has('Slash')) out.push(this.keyboards[1]);
     return out;
   }
+  phoneStart() { let hit = false; for (const p of this.phones.values()) { if (p.starts) hit = true; p.starts = 0; } return hit; }
   endFrame() { pressed.clear(); this.anyPress = false; }
 }

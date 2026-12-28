@@ -1,0 +1,22 @@
+:root { --c: #d5cbb0; --ink: #e9dfc6; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+[hidden] { display: none !important; }
+html, body { position: fixed; inset: 0; overflow: hidden; background: #14110f; color: var(--ink); font: 17px/1.3 "Avenir Next", system-ui, sans-serif; touch-action: none; overscroll-behavior: none; }
+button { font: inherit; color: inherit; border: 0; touch-action: none; }
+header { position: absolute; z-index: 2; top: env(safe-area-inset-top); left: env(safe-area-inset-left); right: env(safe-area-inset-right); height: 54px; padding: 0 16px; display: flex; align-items: center; gap: 14px; border-top: 4px solid var(--c); pointer-events: none; }
+header div:first-child { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #name { color: var(--c); font: 400 23px Luminari, Palatino, serif; }
+#note { position: absolute; z-index: 2; top: calc(58px + env(safe-area-inset-top)); width: 100%; text-align: center; font-weight: 700; font-size: 19px; pointer-events: none; }
+#hearts { display: flex; gap: 3px; } #hearts i { width: 15px; height: 15px; border-radius: 50%; background: linear-gradient(90deg, #d8262d var(--f), #45282a var(--f)); }
+#full { pointer-events: auto; background: #322b26; border-radius: 6px; padding: 7px 11px; font-size: 14px; }
+main { position: absolute; inset: 54px env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); display: flex; }
+#stick { flex: 1; position: relative; } #base { position: absolute; left: 50%; top: 54%; width: 144px; height: 144px; margin: -72px; border-radius: 50%; border: 3px solid var(--c); opacity: .55; } #base.on { opacity: 1; } #knob { position: absolute; left: 50%; top: 50%; width: 66px; height: 66px; margin: -33px; border-radius: 50%; background: var(--c); }
+#hint { position: absolute; bottom: 12px; width: 100%; text-align: center; opacity: .75; font-size: 15px; }
+#buttons { flex: 1.1; position: relative; } #buttons button { position: absolute; border-radius: 50%; font-weight: 700; transform: translate(-50%, -50%); }
+#attack { left: 62%; top: 60%; width: min(38vh, 25vw, 172px); aspect-ratio: 1; background: #a3131a; font-size: 24px; } #spin { left: 24%; top: 28%; width: min(26vh, 17vw, 112px); aspect-ratio: 1; background: #4b4238; } #spin.ready { background: var(--c); color: #14110f; } #dodge { left: 20%; top: 80%; width: min(26vh, 17vw, 112px); aspect-ratio: 1; background: #2d4668; }
+#buttons button.on { filter: brightness(1.5); transform: translate(-50%, -50%) scale(.94); } #dodge.now { box-shadow: 0 0 0 5px #ffd451; }
+#start { position: absolute; z-index: 3; top: calc(62px + env(safe-area-inset-top)); left: 27%; transform: translateX(-50%); background: var(--c); color: #14110f; font-weight: 700; font-size: 20px; padding: 13px 28px; border-radius: 8px; }
+#msg { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; gap: 18px; align-items: center; justify-content: center; padding: 28px; text-align: center; background: #14110f; font-size: 21px; } #again { background: var(--c); color: #14110f; font-weight: 700; padding: 13px 24px; border-radius: 8px; }
+@media (orientation: portrait) {
+  #base { top: 70%; } #start { left: 50%; } #buttons { flex: 1.25; }
+  #attack { width: 34vw; left: 54%; top: 72%; } #spin { width: 22vw; left: 26%; top: 46%; } #dodge { width: 22vw; left: 76%; top: 46%; }
+}

@@ -17,7 +17,7 @@ export class Hud {
     for (const p of g.players) {
       const c = this.cards.get(p.i); if (!c) continue;
       c.rects.forEach((r, i) => r.setAttribute('width', Math.max(0, Math.min(1, p.hp - i)) * 24)); c.k.textContent = p.stats.kills; c.cd.style.width = (1 - p.heavyCd / 3) * 100 + '%'; c.c.classList.toggle('ready', p.heavyCd <= 0); c.c.classList.toggle('down', p.down);
-      c.st.textContent = p.dead ? 'Dead until next wave' : p.down ? (p.revive > 0.02 ? `Getting up ${Math.round(p.revive * 100)}%` : `Bleeding out ${Math.ceil(p.bleed)}`) : p.lost ? 'Controller lost' : p.latched ? 'Dodge! Baby on board' : p.big > 0 ? `Big sword ${Math.ceil(p.big)}` : p.fast > 0 ? `Ale ${Math.ceil(p.fast)}` : '';
+      c.st.textContent = p.dead ? 'Dead until next wave' : p.down ? (p.revive > 0.02 ? `Getting up ${Math.round(p.revive * 100)}%` : `Bleeding out ${Math.ceil(p.bleed)}`) : p.lost ? `${p.input.label} lost` : p.latched ? 'Dodge! Baby on board' : p.big > 0 ? `Big sword ${Math.ceil(p.big)}` : p.fast > 0 ? `Ale ${Math.ceil(p.fast)}` : '';
     }
     $('wave').textContent = g.wave ? `Wave ${g.wave}` : ''; const left = g.rats.length + g.queue.length; $('left').textContent = g.phase === 'fight' ? `${left} ${left === 1 ? 'rat' : 'rats'} left` : '';
     $('combo').textContent = g.combo >= 8 ? `${g.combo} kills in a row` : ''; $('combo').style.fontSize = `${Math.min(40, 20 + g.combo * 0.3)}px`;
@@ -29,8 +29,8 @@ export class Hud {
   screen(name) { document.body.dataset.screen = name; }
   lobby(players) {
     $('slots').innerHTML = '';
-    for (let i = 0; i < 4; i++) { const p = players.find((q) => q.i === i); const s = el('slot' + (p ? ' on' : ''), p ? `<b>${p.info.name}</b><span>${p.input.label}</span>` : '<b>Empty boots</b><span>Press a button to join</span>'); if (p) s.style.setProperty('--c', p.info.css); $('slots').append(s); }
-    $('go').textContent = players.length ? 'Press Enter or Start to fight' : 'Click, press Space, or press any controller button to join';
+    for (let i = 0; i < 4; i++) { const p = players.find((q) => q.i === i); const s = el('slot' + (p ? ' on' : ''), p ? `<b>${p.info.name}</b><span>${p.input.label}</span>` : '<b>Empty boots</b><span>Scan the code or press a button</span>'); if (p) s.style.setProperty('--c', p.info.css); $('slots').append(s); }
+    $('go').textContent = players.length ? 'Press Enter or Start to fight' : 'Scan the code, click, or press any controller button to join';
   }
   over(g) {
     const best = Number(localStorage.ratBest || 0); if (g.wave > best) localStorage.ratBest = g.wave;

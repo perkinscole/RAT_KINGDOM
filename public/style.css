@@ -26,3 +26,6 @@ h1 { font-size: clamp(64px, 12vw, 168px); line-height: .95; color: #d5cbb0; text
 table { border-spacing: 22px 2px; font-size: 15px; text-align: left; } th { font-weight: 600; opacity: .8; }
 #over { background: rgba(30, 2, 4, .74); } #awards { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; max-width: 900px; } .award { width: 270px; padding: 12px; background: rgba(12, 8, 8, .8); border-top: 3px solid var(--c); border-radius: 4px; } .award b { display: block; font-size: 21px; } .award span { color: var(--c); margin-right: 8px; } .award i { font-style: normal; }
 #pause { background: rgba(5, 6, 10, .75); } #loading { background: #0b0d12; } #loading .bar { width: min(360px, 70vw); }
+.qr { font: inherit; color: var(--ink); background: rgba(12, 11, 13, .86); border: 0; border-top: 3px solid #d5cbb0; border-radius: 4px; padding: 14px; width: 232px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: auto; cursor: pointer; }
+.qr canvas { position: static; width: 204px; height: 204px; image-rendering: pixelated; border-radius: 3px; } .qr b { font-size: 16px; line-height: 1.25; } .qr span { font-size: 13px; opacity: .85; word-break: break-all; }
+#lobby .qr { position: absolute; right: 26px; top: 26px; }
