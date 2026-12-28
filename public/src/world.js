@@ -112,7 +112,7 @@ export class World {
   }
   mood(k) { this.scene.fog.color.set(k.back); this.scene.fog.near = k.near; this.scene.fog.far = k.far; this.scene.background.set(k.back); this.hemi.color.set(k.top); this.hemi.groundColor.set(k.low); this.hemi.intensity = k.fill; this.sun.color.set(k.sun); this.sun.intensity = k.power; }
   update(dt, game, x, z) {
-    this.t += dt; const lv = this.level, sx = Math.round(x), sz = Math.round(z);
+    this.t += dt; const lv = this.level; if (lv.shade !== undefined) { this.hemi.intensity = lv.sky.fill * lv.shade; this.sun.intensity = lv.sky.power * lv.shade; } const sx = Math.round(x), sz = Math.round(z);
     if (sx !== this.x || sz !== this.z) { this.x = sx; this.z = sz; this.sun.position.set(sx - 14, 26, sz + 12); this.sun.target.position.set(sx, 0, sz); } // whole metres, so shadows do not crawl
     const near = lv.fires.filter((f) => !f.off).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
     this.lights.forEach((l, i) => { const f = near[i]; if (!f) { l.intensity = 0; return; } const s = f.s || 1, n = Math.sin(this.t * 11 + f.x) * 0.5 + Math.sin(this.t * 17.3 + f.z * 2) * 0.5; l.position.set(f.x + (f.lx || 0), f.y + 1.1 * s, f.z + (f.lz ?? 0.6)); l.intensity = (60 + n * 13) * Math.min(3, s); l.distance = 15 + s * 3; });

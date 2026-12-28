@@ -1,4 +1,4 @@
-// The big rats, sculpted in code: the brute, the Dinner Bell and the Lord Mayor. Flesh is grown from
+// The big rats, sculpted in code: the brute, the Dinner Bell, the Lord Mayor and the Queen Mother. Flesh is grown from
 // blobs melted into one skin, then teeth, eyes, claws, bones and fur are stuck on. rats.js moves it.
 // Units are centimetres in the rat rig's resting pose: y is up, the nose points along +z.
 import * as THREE from 'three';
@@ -264,4 +264,31 @@ function lordMayor() {
   return q.fur(260, [6, 12], C('#584a4c'), (p, o) => o.y > -0.2 && (p.z < -38 || p.z > 42)).done();
 }
 
-export const BIG = { monster: brute, dinnerbell: dinnerBell, mayor: lordMayor };
+// Mother of all of them: pale, swollen with eggs, her latest litter still hanging on, dressed for court.
+function queenMother() {
+  const q = new Sculpt(53).body({ fat: 1.35, hump: 1 });
+  q.ball(0, 48, -34, 45, 38, 36, 14).ball(0, 38, 2, 40, 28, 34, 12).ball(0, 46, 56, 13, 9, 12, 5).ball(13, 47, 68, 7, 8, 8, 4).ball(-13, 47, 68, 7, 8, 8, 4);
+  q.hold = (p) => smooth(28, 38, Math.abs(p.x)) * smooth(18, 26, p.y) * smooth(-60, -48, p.z) * smooth(34, 24, p.z);
+  // egg sacs swelling through the skin
+  const sacs = []; for (let i = 0; i < 44; i++) { const s = i % 2 ? 1 : -1, a = q.r(0.2, 2.1), z = q.r(-58, 14), p = q.surface(V(Math.sin(a) * s * 110, 46 + Math.cos(a) * 110, z), V(0, 46, z)), r = q.r(4.5, 9.5); if ((p.y < 58 && z < -18) || sacs.some((o) => o.p.distanceTo(p) < o.r + r * 0.7)) continue; sacs.push({ p, r }); q.spot(p.x, p.y, p.z, r * 1.7, '#8a2a2c', 0.8, 0.6); }
+  for (const { p, r } of sacs) q.ball(p.x, p.y, p.z, r * 0.8, r * 0.8, r * 0.8, 4);
+  q.boils(6, head, [1.3, 2.6]).grow(C('#8a7470'), C('#cf9c90'));
+  for (const { p, r } of sacs) { const o = V(p.x, p.y - 46, 0).normalize(), c = p.clone().addScaledVector(o, r * 0.35), dot = c.clone().addScaledVector(o, r * 0.7).add(V(0, r * 0.2, r * 0.2)); q.put(new THREE.SphereGeometry(r, 14, 10).translate(c.x, c.y, c.z), (v) => C('#d9b878').lerp(C('#a8452f'), smooth(r * 1.1, r * 0.2, v.distanceTo(c.clone().addScaledVector(o, -r * 0.5)))).lerp(C('#4a1218'), smooth(r * 0.62, r * 0.3, v.distanceTo(dot)) * 0.9), p, 1, 0.1); }
+  // pups: pink, blind, and not letting go
+  for (const [x, z, a, k] of [[8, 14, 0.5, 1], [-10, 6, -0.7, 1.1], [3, -14, 2.6, 0.95], [-20, 26, -0.4, 0.85], [19, 28, 0.9, 0.9], [-6, 32, 0.2, 0.8]]) {
+    const p = q.surface(V(x * 2.2, 160, z), V(0, 50, z)), d = V(Math.sin(a), 0, Math.cos(a)), side = V(d.z, 0, -d.x), at = (f, u, s = 0) => p.clone().addScaledVector(d, f * k).addScaledVector(side, s * k).add(V(0, u * k, 0)), pink = (v) => C('#e0988c').lerp(C('#a84a48'), 0.4 + 0.5 * noise(v.x * 0.4, v.y * 0.4, v.z * 0.4)), blob = (c, r, col = pink, wet = 0.6) => q.put(new THREE.SphereGeometry(r * k, 11, 8).translate(c.x, c.y, c.z), col, 'spine_02x', wet);
+    q.tube([at(-9, 3), at(-3, 7), at(4, 7), at(9, 5)], (t) => (4.2 + 2.6 * Math.sin(t * 3.14)) * k, pink, 'spine_02x', { sides: 10, steps: 9, wet: 0.6, detail: 1 }); blob(at(-8, 3.5), 4.6); blob(at(10, 6.5), 5); blob(at(14, 5), 3.1); for (const s of [-1, 1]) { blob(at(11.5, 9, s * 3.2), 1.5, C('#3a1a2a'), 1); blob(at(8, 10.5, s * 4), 1.7); q.tube([at(5, 4, s * 4), at(6, 2, s * 8), at(8, -1, s * 9)], 1.1 * k, pink, 'spine_02x', { sides: 5, steps: 4, wet: 0.5 }); q.tube([at(-6, 3, s * 4), at(-7, 1, s * 8), at(-4, -1, s * 9)], 1.3 * k, pink, 'spine_02x', { sides: 5, steps: 4, wet: 0.5 }); }
+    q.tube([at(-12, 3), at(-19, 2, 3), at(-25, 1, -2)], (t) => (1.5 - t) * k, pink, 'spine_02x', { sides: 5, steps: 7, wet: 0.5 });
+  }
+  // lace ruff, once white
+  const ruff = [], ri = [], n = 96; for (let i = 0; i <= n; i++) for (const t of [0, 0.5, 1]) { const a = i / n * 6.283, r = 17 + t * 17, w = Math.sin(a * 16) * (1 + t * 3); ruff.push(Math.sin(a) * r * 1.1, 59 + Math.cos(a) * r, 55 + w - t * 3); } for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { if (noise(i * 0.3, j, 8) > 0.45) continue; const a = i * 3 + j; ri.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a, a + 1, a + 3, a + 1, a + 4, a + 3); } const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(ruff, 3)); rg.setIndex(ri);
+  q.put(rg, (v) => C('#d8cfb8').lerp(C('#6d0d0d'), smooth(0.05, 0.4, noise(v.x * 0.1, v.y * 0.1, 4) + smooth(60, 28, v.y) * 0.35)), 'neckx', 0.2);
+  // pearls and a tiara
+  for (const [r, y, m] of [[21, 44, 13], [25, 40, 16]]) for (let i = 0; i < m; i++) { const a = (i / (m - 1) - 0.5) * 2.5; q.put(new THREE.SphereGeometry(2.1, 9, 7).translate(Math.sin(a) * r, y - Math.cos(a) * r * 0.75 + 6, 63 - Math.abs(a) * 5), i % 5 === 3 ? C('#c9a94c') : C('#e6dccb'), 'neckx', 1, 0.05); }
+  const gold = C('#d6a02c'), crown = (g) => g.rotateX(-0.25).translate(0, 74, 70); q.put(crown(new THREE.TorusGeometry(12, 1.6, 6, 20).rotateX(Math.PI / 2)), gold, 'headx', 0.9, 0.12); for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 2.9, h = 17 - Math.abs(i - 4) * 2.4, b = V(Math.sin(a) * 12, 75 + Math.cos(a) * 2.5, 70 + Math.cos(a) * 12); q.spike(b, b.clone().add(V(Math.sin(a) * 3, h, -2)), 2.2, gold, 'headx', { sides: 4, wet: 0.9 }); if (i % 2 === 0) q.put(new THREE.OctahedronGeometry(2.3).translate(b.x, b.y + 2, b.z + 1.5), i === 4 ? C('#3ad07a') : C('#c01830'), 'headx', 1, 0.5); }
+  q.eye(12.5, 65, 79, 5.2, [0.7, 0.1, 0.9], { iris: '#b03ad0', glow: 0.5 }).eye(-12.5, 65, 79, 5.2, [-0.7, 0.1, 0.9], { iris: '#b03ad0', glow: 0.5 }); for (const [x, y, z, r] of [[10, 71, 84, 2], [-10, 71, 84, 2], [15, 59, 76, 1.8], [-15, 59, 76, 1.8]]) q.eye(x, y, z, r, [Math.sign(x) * 0.6, 0.2, 0.9], { blind: true });
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) { const p = V(s * (10.5 + i * 1.1), 70.5 - i * 0.6, 82 - i * 1.6); q.spike(p, p.clone().add(V(s * (2 + i * 0.7), 5.5, 3)), 0.5, C('#0d0608'), 'headx', { sides: 3, steps: 2, bend: V(0, -1.2, 1.5) }); } // eyelashes
+  return q.jaws({ fangs: 10, long: 1.1 }).nose().whiskers(6).ear(1, 16, 69, 58, 11, 0.3, false).ear(-1, -16, 69, 58, 11, 0.5, true).paws(C('#c98a7c')).tail(C('#c98a80'), 1.2).done();
+}
+
+export const BIG = { monster: brute, dinnerbell: dinnerBell, mayor: lordMayor, queen: queenMother };

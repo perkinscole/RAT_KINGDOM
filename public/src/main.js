@@ -7,6 +7,7 @@ import { Gore } from './gore.js';
 import { World, Square } from './world.js';
 import { chapter1 } from './chapter1.js';
 import { chapter2 } from './chapter2.js';
+import { chapter3 } from './chapter3.js';
 import { Story } from './story.js';
 import { Sound } from './audio.js';
 import { Game } from './game.js';
@@ -30,7 +31,7 @@ const game = new Game({ scene, hordes, gore, sound, hud, camera, input });
 const phones = new Phones(input);
 const toSquare = () => game.setLevel(world.use('square', (g) => new Square(g))); toSquare();
 // What to play: a chapter's id, or 'horde'.
-const CHAPTERS = [chapter1, chapter2], KINDS = [...CHAPTERS.map((c) => c.id), 'horde'], kindName = (k) => { const c = CHAPTERS.find((q) => q.id === k); return c ? `${c.title}: ${c.place}` : 'Horde'; };
+const CHAPTERS = [chapter1, chapter2, chapter3], KINDS = [...CHAPTERS.map((c) => c.id), 'horde'], kindName = (k) => { const c = CHAPTERS.find((q) => q.id === k); return c ? `${c.title}: ${c.place}` : 'Horde'; };
 let kind = KINDS.includes(localStorage.ratMode) ? localStorage.ratMode : KINDS[0]; hud.modes(kind);
 const setKind = (k) => { kind = localStorage.ratMode = k; hud.modes(k); };
 for (const b of document.querySelectorAll('#modes button')) b.addEventListener('click', () => { b.blur(); setKind(b.dataset.kind); });
