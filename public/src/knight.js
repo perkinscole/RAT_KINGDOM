@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import { Body } from './body.js';
 
 export const ROSTER = [
-  { name: 'Sir Loin', color: '#c22a22', css: '#ff5a4a', helm: 'great' },
-  { name: 'Dame Age', color: '#2a5fc4', css: '#6aa5ff', helm: 'horned' },
-  { name: 'Sir Osis', color: '#3b9440', css: '#6fdc74', helm: 'bucket' },
-  { name: 'Lady Carnage', color: '#d3a21c', css: '#ffd451', helm: 'pot' },
+  { name: 'Richemund', color: '#c22a22', css: '#ff5a4a', helm: 'great' },
+  { name: 'Scotard', color: '#2a5fc4', css: '#6aa5ff', helm: 'horned' },
+  { name: 'Colewyn', color: '#3b9440', css: '#6fdc74', helm: 'bucket' },
+  { name: 'Blaecwyn', color: '#d3a21c', css: '#ffd451', helm: 'pot' },
 ];
 
 function crest(color, i) {
@@ -59,7 +59,7 @@ export class Knight extends Body {
     const sword = this.sword = new THREE.Group(), pan = this.info.helm === 'pot';
     const part = (geo, m, y, z = 0, s) => { const o = new THREE.Mesh(geo, m); o.position.set(0, y, z); if (s) o.scale.set(...s); o.castShadow = true; sword.add(o); return o; };
     part(cyl(0.022, 0.022, 0.24, 7), M.leather, 0); 
-    if (pan) { part(cyl(0.02, 0.02, 0.5, 7), M.dark, 0.35); const d = part(cyl(0.24, 0.2, 0.07, 14), M.dark, 0.78); d.rotation.z = H; } // she fights with what she has
+    if (pan) { part(cyl(0.02, 0.02, 0.5, 7), M.dark, 0.35); const d = part(cyl(0.24, 0.2, 0.07, 14), M.dark, 0.78); d.rotation.z = H; } // fights with whatever was in the kitchen
     else { part(new THREE.IcosahedronGeometry(0.04, 0), M.gold, -0.14); part(box(0.05, 0.045, 0.3), M.gold, 0.13); part(box(0.028, 0.92, 0.1), M.steel, 0.6); const tip = part(new THREE.ConeGeometry(0.071, 0.17, 4), M.steel, 1.145, 0, [0.28, 1, 1]); tip.rotation.y = H / 2; part(box(0.032, 0.75, 0.025), M.dark, 0.55); }
     sword.rotation.x = H; sword.position.set(0, 0.08, 0.02); this.model.getObjectByName('hand_r').add(sword);
     const sh = new THREE.Shape(); sh.moveTo(-0.24, 0.3); sh.lineTo(0.24, 0.3); sh.lineTo(0.24, 0); sh.quadraticCurveTo(0.2, -0.28, 0, -0.4); sh.quadraticCurveTo(-0.2, -0.28, -0.24, 0);

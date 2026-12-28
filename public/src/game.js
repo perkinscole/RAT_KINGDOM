@@ -233,7 +233,7 @@ export class Game {
     const p = r.host, a = r.slot * 1.9 + 0.5 + p.yaw; r.x = p.x + Math.sin(a) * 0.3; r.z = p.z + Math.cos(a) * 0.3; r.y = 0.7 + (r.slot % 2) * 0.45; r.yaw = a + Math.PI; r.anim = 'attack'; r.at = 0.4 + Math.sin(this.time * 22 + r.slot) * 0.15; r.bite -= dt;
     if (r.bite <= 0 && !p.down) { r.bite = 1.3; if (p.inv <= 0) { p.hp -= r.T.dmg; p.stats.hurt += r.T.dmg; p.knight.flash.value = 0.8; this.hud.hit(p); this.gore.spray(r.x, r.y, r.z, Math.sin(a), Math.cos(a), 7, 2.5); this.sound.play('bite', { vol: 0.6, rate: 1.4, x: r.x }); if (p.hp <= 0) this.downPlayer(p); } }
   }
-  bossThink(r) { const f = r.hp / r.max; r.next ??= 0.75; if (f < r.next) { r.next -= 0.25; this.sound.play('bossroar', { vol: 0.7, rate: 1.2 }); this.hud.toast(pick(['It calls its children.', 'Oh good, there are more.', 'The babies are upset.'])); for (let i = 0; i < 5 + this.players.length * 2; i++) this.queue.push('baby'); this.shake = 0.6; } }
+  bossThink(r) { const f = r.hp / r.max; r.next ??= 0.75; if (f < r.next) { r.next -= 0.25; this.sound.play('bossroar', { vol: 0.7, rate: 1.2 }); if (r.onCall) r.onCall(); else this.hud.toast(pick(['It calls its children.', 'Oh good, there are more.', 'The babies are upset.'])); for (let i = 0; i < 5 + this.players.length * 2; i++) this.queue.push('baby'); this.shake = 0.6; } }
   hurtRat(r, dmg, dx, dz, force, { p = null, how = 'cut' } = {}) {
     if (r.hp <= 0) return; r.hp -= dmg; r.flash = 0.8; r.gore = Math.min(0.55, r.gore + 0.16); const T = r.T;
     if (r.hp <= 0) { this.killRat(r, dx, dz, force, p, how, dmg); return; }

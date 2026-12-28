@@ -5,7 +5,7 @@ import { Kit } from './world.js';
 import { pick, rand } from './util.js';
 
 const SKIN = ['#d9a883', '#c58e68', '#a8714c', '#7c4f33', '#e2b794'], HAIR = ['#3a2417', '#6b4423', '#a9793a', '#1f1a17', '#8d8a84', '#8a3b1c'], CLOTH = ['#7a4a2c', '#5c6b3a', '#8a3a30', '#3f5a73', '#8b7a4c', '#6a4666', '#4f5e58', '#a0623a'];
-const NAMES = ['Goody Twoshoes', 'Will Barrow', 'Hay Den', 'Bill Hook', 'Ann Vil', 'Rob Steen', 'Paige Turner', 'Joan Bucket', 'Old Tom Turnip', 'Peg Legg', 'Mort Tar', 'Rose Bush', 'Dusty Miller', 'Olive Pitt', 'Wat Tunic', 'Nell Bell', 'Cole Shoveller', 'Ginger Bredd', 'Art Isan', 'Hugh Manure'];
+const NAMES = ['Goody Twoshoes', 'Will Barrow', 'Hay Den', 'Bill Hook', 'Ann Vil', 'Rob Steen', 'Paige Turner', 'Joan Bucket', 'Old Tom Turnip', 'Peg Legg', 'Mort Tar', 'Rose Bush', 'Dusty Miller', 'Olive Pitt', 'Wat Tunic', 'Nell Bell', 'Dan Druff', 'Ginger Bredd', 'Art Isan', 'Hugh Manure'];
 let deck = [];
 export const nextName = () => { if (!deck.length) deck = [...NAMES].sort(() => Math.random() - 0.5); return deck.pop(); };
 

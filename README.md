@@ -2,7 +2,7 @@
 
 Couch co-op rat slaughter for one to four knights on one screen. It runs in a browser from your own computer.
 
-- **Story:** chapter one, The Outskirts. Save the turnip farmers, guard a nervous carpenter, get people out of a burning barn, and find out what ate the chapel bell. Falling sends you back to the start of the current stretch, not the whole chapter. Chapters two onwards are not built yet.
+- **Story:** chapter one, The Outskirts. Save the turnip farmers, guard a nervous carpenter, get people out of a burning barn, and beat the rat that stole the chapel bell. Falling sends you back to the start of the current stretch, not the whole chapter. Chapters two onwards are not built yet.
 - **Horde:** hold the town square against endless waves.
 
 ## Play
