@@ -10,7 +10,7 @@ const FILES = {
 };
 const GAP = { squeak: 0.07, flesh: 0.05, hit: 0.06, miss: 0.05, gob: 0.08, bite: 0.08, claw: 0.12, hurt: 0.1, scuttle: 1.5 };
 
-// Which lines have a recording, and how long each one is. Made by tools/voices.py.
+// Which lines have a recording, how long it is, and where it sits in voices.bin. Made by tools/voices.py.
 const VOICES = '/assets/voices/', code = (name, text) => { let h = 2166136261; for (const b of new TextEncoder().encode(`${name}|${text}`)) h = Math.imul(h ^ b, 16777619); return (h >>> 0).toString(16).padStart(8, '0'); };
 
 export class Sound {
@@ -25,9 +25,9 @@ export class Sound {
     for (const [k, u] of Object.entries(FILES)) load(u).catch(() => load(u.replace('/OGG/', '/WAV/').replace('.ogg', '.wav'))).then((x) => { this.buf[k] = x; if (k === 'music' && this.wantMusic) this.music(true); }).catch(() => {});
   }
   // Spoken lines. ready() fetches one early, say() plays it and gives its length in seconds, or 0 if nobody has recorded it.
-  ready(name, text) { const k = code(name, text); if (!this.ctx || !this.lines[k]) return null; return (this.told[k] ??= fetch(`${VOICES}${k}.mp3`).then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b)).catch(() => null)); }
+  ready(name, text) { const k = code(name, text); if (!this.ctx || !this.lines[k]) return null; return (this.told[k] ??= (this.pack ??= fetch(VOICES + 'voices.bin').then((r) => r.arrayBuffer())).then((b) => this.ctx.decodeAudioData(b.slice(this.lines[k][1], this.lines[k][1] + this.lines[k][2]))).catch(() => null)); }
   say(name, text, { vol = 1, x = null } = {}) {
-    const len = this.lines[code(name, text)] || 0, get = this.ready(name, text), shout = x !== null; if (!shout) this.hush(); if (!get) return len; const turn = shout ? 0 : this.turn;
+    const len = this.lines[code(name, text)]?.[0] || 0, get = this.ready(name, text), shout = x !== null; if (!shout) this.hush(); if (!get) return len; const turn = shout ? 0 : this.turn;
     get.then((b) => {
       const { ctx } = this; if (!b || ctx.state !== 'running' || (!shout && turn !== this.turn)) return; const s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner(); s.buffer = b; g.gain.value = vol; if (shout) { p.pan.value = clamp((x - this.cx) / 20, -0.8, 0.8); s.playbackRate.value = rand(0.95, 1.08); }
       s.connect(g).connect(p).connect(this.out); s.start(); if (!shout) { this.speech = s; this.musicGain.gain.setTargetAtTime(0.16, ctx.currentTime, 0.15); s.onended = () => { if (this.speech === s) this.hush(); }; }

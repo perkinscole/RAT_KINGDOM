@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Records a voice for every line of dialogue and every shout, into public/assets/voices.
 
+voices.bin is every recording end to end (mp3). voices.json says how long each lasts, where it starts, and its size.
+
 Placeholder voices, made with Kokoro (an open speech model, Apache 2.0). Only new or changed lines are recorded.
   pip install kokoro-onnx soundfile, and have ffmpeg
   python3 tools/voices.py <folder with kokoro-v1.0.onnx and voices-v1.0.bin>
@@ -45,9 +47,13 @@ for f in sorted(SRC.glob('*.js')):
     shouts = [call(s, m.end() - 1) for m in re.finditer(r'\.bark\(', s)] + [call(s, m.end() - 1) for m in re.finditer(r'const (?:BARKS|says) = [\[{]', s)]
     for text in {t for c in shouts for t in strings(c)} - {'flee', 'saved', 'hurt'}: lines[code('', text)] = ('', text)
 
-OUT.mkdir(parents=True, exist_ok=True); book = OUT / 'voices.json'; done = json.loads(book.read_text()) if book.exists() else {}
-for old in set(done) - set(lines): (OUT / f'{old}.mp3').unlink(missing_ok=True); del done[old]
-todo = [h for h in lines if h not in done or not (OUT / f'{h}.mp3').exists()]; print(len(lines), 'lines,', len(todo), 'to record')
+OUT.mkdir(parents=True, exist_ok=True); book, pack = OUT / 'voices.json', OUT / 'voices.bin'; clips = {}
+if book.exists(): old = pack.read_bytes(); clips = {h: (sec, old[at:at + size]) for h, (sec, at, size) in json.loads(book.read_text()).items() if h in lines}
+def save():
+    data, index = b'', {}
+    for h in sorted(clips): sec, clip = clips[h]; index[h] = [sec, len(data), len(clip)]; data += clip
+    pack.write_bytes(data); book.write_text('{\n' + ',\n'.join(f'"{h}": {json.dumps(v)}' for h, v in index.items()) + '\n}\n')
+todo = [h for h in lines if h not in clips]; print(len(lines), 'lines,', len(todo), 'to record')
 if todo:
     import soundfile
     from kokoro_onnx import Kokoro
@@ -56,5 +62,6 @@ if todo:
         name, text = lines[h]; voice, speed, fx = CAST[name] if name else (CROWD[int(h, 16) % len(CROWD)], 1.15, None)
         words = re.sub(r"\b([A-Z]{3,})\b", lambda m: m[1].lower(), text)  # or it spells out shouting
         audio, rate = model.create(words, voice=voice, speed=speed, lang='en-gb'); soundfile.write('/tmp/line.wav', audio, rate)
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', '/tmp/line.wav', '-af', (fx + ',' if fx else '') + 'loudnorm=I=-17:TP=-2,aresample=24000', '-ac', '1', '-b:a', '48k', str(OUT / f'{h}.mp3')], check=True)
-        done[h] = round(len(audio) / rate, 2); book.write_text(json.dumps(done, indent=0, sort_keys=True)); print(name or '(shout)', text, flush=True)
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', '/tmp/line.wav', '-af', (fx + ',' if fx else '') + 'loudnorm=I=-17:TP=-2,aresample=24000', '-ac', '1', '-b:a', '48k', '/tmp/line.mp3'], check=True)
+        clips[h] = (round(len(audio) / rate, 2), pathlib.Path('/tmp/line.mp3').read_bytes()); print(name or '(shout)', text, flush=True)
+save()
