@@ -39,6 +39,7 @@ export class Hud {
   }
   modes(kind) { for (const b of document.querySelectorAll('#modes button')) b.classList.toggle('on', b.dataset.kind === kind); }
   fade() { const f = $('fade'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
+  black(on) { $('fade').style.opacity = on ? 1 : ''; if (on) $('fade').classList.remove('go'); }
   boss(r) { this.b = r; $('boss').classList.toggle('on', !!r); if (r) $('bossname').textContent = r.name; }
   banner(title, sub) { const b = $('banner'); b.innerHTML = ''; b.append(el('t', title), el('s', sub)); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); }
   toast(text, color = '#e9dfc6') { const t = el('toast'); t.textContent = text; t.style.color = color; $('toasts').append(t); while ($('toasts').children.length > 3) $('toasts').firstChild.remove(); setTimeout(() => t.remove(), 3200); }
@@ -49,7 +50,7 @@ export class Hud {
     $('go').textContent = players.length ? 'Press Enter or Start to fight' : 'Scan the code, click, or press any controller button to join';
   }
   over(g) {
-    const won = g.phase === 'won', people = `${g.saved} ${g.saved === 1 ? 'person' : 'people'} saved` + (g.lost ? `, ${g.lost} eaten` : ''); document.body.toggleAttribute('data-won', won); $('overtitle').textContent = won ? 'The road goes on' : 'Eaten'; $('overgo').textContent = won ? (g.story.chapter.id === 'outskirts' ? 'Enter or Start for chapter two' : 'Enter or Start to play it again') : g.story ? 'Enter or Start to try that bit again' : 'Enter or Start to go again'; this.awards(g);
+    const won = g.phase === 'won', people = (g.saved ? `${g.saved} ${g.saved === 1 ? 'person' : 'people'} saved` : 'Nobody left to save') + (g.lost ? `, ${g.lost} eaten` : ''); document.body.toggleAttribute('data-won', won); $('overtitle').textContent = won ? g.story?.chapter.wonTitle || 'The road goes on' : 'Eaten'; $('overgo').textContent = won ? ({ outskirts: 'Enter or Start for chapter two', city: 'Enter or Start for chapter three', castle: 'Enter or Start for chapter four' }[g.story.chapter.id] || 'Enter or Start to play it again') : g.story ? 'Enter or Start to try that bit again' : 'Enter or Start to go again'; this.awards(g);
     if (g.story) { $('overwave').textContent = won ? `${g.story.chapter.title} is done: ${people}, ${g.kills} rats killed. ${g.story.chapter.after}` : `${g.story.chapter.lost} ${people}.`; return; }
     const best = Number(localStorage.ratBest || 0); if (g.wave > best) localStorage.ratBest = g.wave;
     $('overwave').textContent = `You reached wave ${g.wave} and killed ${g.kills} rats.` + (g.wave > best && best ? ' A new record.' : best ? ` Best so far: wave ${Math.max(best, g.wave)}.` : '');

@@ -263,6 +263,7 @@ export class Game {
   bossThink(r) { const f = r.hp / r.max; r.next ??= 0.75; if (f < r.next) { r.next -= 0.25; this.sound.play('bossroar', { vol: 0.7, rate: 1.2 }); if (r.onCall) r.onCall(); else this.hud.toast(pick(['It calls its children.', 'Oh good, there are more.', 'The babies are upset.'])); for (let i = 0; i < 5 + this.players.length * 2; i++) this.queue.push('baby'); this.shake = 0.6; } }
   hurtRat(r, dmg, dx, dz, force, { p = null, how = 'cut' } = {}) {
     if (r.hp <= 0 || r.away) return; r.hp -= dmg; r.flash = 0.8; r.gore = Math.min(0.55, r.gore + 0.16); const T = r.T;
+    if (r.hp <= 0 && r.onBeat) { r.hp = 1; r.onBeat(); return; }
     if (r.hp <= 0) { this.killRat(r, dx, dz, force, p, how, dmg); return; }
     if (r.boss) r.onHurt?.(r); this.gore.spray(r.x, T.mid * r.scale + r.y, r.z, dx, dz, 9, 3.5 + force * 0.25); this.sound.squelch(0.7); const heft = r.type === 'monster' ? (r.boss ? 0.08 : 0.25) : 1; r.kx += dx * force * 1.6 * heft; r.kz += dz * force * 1.6 * heft;
     if (r.state === 'latched') { r.host.latched--; r.state = 'thrown'; r.vy = 3; return; }

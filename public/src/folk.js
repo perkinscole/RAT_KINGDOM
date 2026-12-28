@@ -18,6 +18,7 @@ export const CAST = {
   porter: { name: 'Porter Cullis', cloth: '#5a5e68', trim: '#a07a2c', skin: SKIN[1], hair: '#8d8a84', dress: false, beard: 0.2, hat: 'cap', apron: false },
   cook: { name: 'Stu Pott', cloth: '#d8cdb2', trim: '#e8e2d0', skin: SKIN[2], hair: '#1f1a17', dress: false, beard: 0.1, hat: 'chef', apron: true, belly: true },
   king: { name: 'King Dom', cloth: '#7a1430', trim: '#d6a02c', skin: SKIN[4], hair: '#d8d4c8', robe: true, apron: false, beard: 0.28, hat: 'crown', belly: true, size: 0.9 },
+  mal: { name: 'Mal Practice', cloth: '#121218', trim: '#3a3a48', skin: '#15151b', hair: '#0a0a0e', robe: true, apron: false, beard: 0, hat: 'helm', size: 1.12 },
   barry: { name: 'Barry Cade', cloth: '#a0623a', trim: '#4a2f1c', skin: SKIN[2], hair: '#1f1a17', beard: 0.12, hat: 'cap', apron: true, hammer: true },
 };
 
@@ -52,6 +53,7 @@ export class Folk extends Body {
       if (L.hat === 'cap') { hair(); k.add(ball(0.155, 9, 5, 1.4), L.trim, 0, y + 0.045, -0.005); }
       if (L.hat === 'chef') { hair(); k.cyl(0.13, 0.13, 0.14, 11, L.trim, 0, y + 0.14, -0.01); k.add(ball(0.19, 10, 7).scale(1, 0.6, 1), L.trim, 0, y + 0.25, -0.01); }
       if (L.hat === 'crown') { hair(); k.cyl(0.15, 0.135, 0.08, 10, L.trim, 0, y + 0.12, -0.01, 0.1, 0, 0.12); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283; k.add(new THREE.ConeGeometry(0.035, 0.1, 4), L.trim, Math.cos(a) * 0.13, y + 0.2 + Math.cos(a) * 0.015, Math.sin(a) * 0.13 - 0.01); } }
+      if (L.hat === 'helm') { k.cyl(0.15, 0.17, 0.33, 9, '#1c1c24', 0, y + 0.01, 0.01); k.cyl(0.03, 0.15, 0.1, 9, '#1c1c24', 0, y + 0.22, 0.01); k.box(0.24, 0.025, 0.03, '#ff2a1a', 0, y + 0.03, 0.155); for (const s of [-1, 1]) k.add(new THREE.ConeGeometry(0.04, 0.3, 5), '#2a2a34', s * 0.19, y + 0.24, 0, 0, 0, -s * 0.45); }
       if (L.hat === 'straw') { hair(); k.cyl(0.27, 0.29, 0.02, 12, '#c9a959', 0, y + 0.08, 0); k.cyl(0.1, 0.14, 0.12, 10, '#c9a959', 0, y + 0.14, 0); k.cyl(0.143, 0.145, 0.03, 10, L.cloth, 0, y + 0.1, 0); }
       if (L.hat === 'kerchief') { k.add(ball(0.15, 9, 6, 1.8), L.trim, 0, y + 0.02, -0.015, -0.4); k.add(new THREE.ConeGeometry(0.09, 0.2, 5), L.trim, 0, y - 0.1, -0.12, 0.3); }
       if (L.hat === 'hood') { k.add(ball(0.165, 9, 7, 2), L.cloth, 0, y + 0.015, -0.025, -0.75); k.add(new THREE.ConeGeometry(0.1, 0.24, 7), L.cloth, 0, y + 0.08, -0.17, -2); k.add(tube(0.14, 0.24, 0.16, 9), L.cloth, 0, y - 0.17, -0.02); }

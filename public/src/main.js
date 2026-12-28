@@ -8,6 +8,7 @@ import { World, Square } from './world.js';
 import { chapter1 } from './chapter1.js';
 import { chapter2 } from './chapter2.js';
 import { chapter3 } from './chapter3.js';
+import { chapter4 } from './chapter4.js';
 import { Story } from './story.js';
 import { Sound } from './audio.js';
 import { Game } from './game.js';
@@ -31,14 +32,14 @@ const game = new Game({ scene, hordes, gore, sound, hud, camera, input });
 const phones = new Phones(input);
 const toSquare = () => game.setLevel(world.use('square', (g) => new Square(g))); toSquare();
 // What to play: a chapter's id, or 'horde'.
-const CHAPTERS = [chapter1, chapter2, chapter3], KINDS = [...CHAPTERS.map((c) => c.id), 'horde'], kindName = (k) => { const c = CHAPTERS.find((q) => q.id === k); return c ? `${c.title}: ${c.place}` : 'Horde'; };
+const CHAPTERS = [chapter1, chapter2, chapter3, chapter4], KINDS = [...CHAPTERS.map((c) => c.id), 'horde'], kindName = (k) => { const c = CHAPTERS.find((q) => q.id === k); return c ? `${c.title}: ${c.place}` : 'Horde'; };
 let kind = KINDS.includes(localStorage.ratMode) ? localStorage.ratMode : KINDS[0]; hud.modes(kind);
 const setKind = (k) => { kind = localStorage.ratMode = k; hud.modes(k); };
 for (const b of document.querySelectorAll('#modes button')) b.addEventListener('click', () => { b.blur(); setKind(b.dataset.kind); });
 let mode = 'title', paused = false, overT = 0, bots = 0;
 const video = $('teaser'), hasTeaser = (await fetch('/original/Plague_Teaser.mp4', { method: 'HEAD' })).ok;
 
-function go(m) { mode = m; hud.screen(m); if (m === 'lobby') { hud.lobby(game.players); if (!sound.wantMusic) sound.music(true); } }
+function go(m) { mode = m; hud.screen(m); hud.black(false); if (m === 'lobby') { hud.lobby(game.players); if (!sound.wantMusic) sound.music(true); } }
 // again: carry on with the story from the last checkpoint.
 function begin(again = false) {
   if (!game.players.length) return; paused = false; $('pause').hidden = true; go('play'); if (!sound.song) sound.music(true); hud.fade();
@@ -59,7 +60,7 @@ function updateCamera(dt, t) {
   let x = 0, z = 0, d = 27; const V = game.level.view, F = game.story?.focus;
   if (mode === 'title' || mode === 'video' || mode === 'lobby') { x = Math.sin(t * 0.12) * 3; z = 0.5; d = mode === 'lobby' ? 15 : 25; if (mode === 'lobby') { x = 0; z = 4.4; } }
   else { // Follow everyone, and pull back until they all fit.
-    const live = game.players.filter((p) => !p.dead); if (live.length) { const xs = live.map((p) => p.x), zs = live.map((p) => p.z), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs); x = (x0 + x1) / 2; z = (z0 + z1) / 2; d = clamp(Math.max((x1 - x0 + 7) / (0.6 * camera.aspect), (z1 - z0 + 7) / 0.7), 16.5, 33); } x = clamp(x + (game.guide ? 2.5 : 0), V.x0, V.x1); z = clamp(z, V.z0, V.z1) + d * 0.085; if (F) { x = F.x; z = F.z; d = F.d; } }
+    const live = game.players.filter((p) => !p.dead); if (live.length) { const xs = live.map((p) => p.x), zs = live.map((p) => p.z), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs); x = (x0 + x1) / 2; z = (z0 + z1) / 2; d = clamp(Math.max((x1 - x0 + 7) / (0.6 * camera.aspect), (z1 - z0 + 7) / 0.7), 16.5, 33); } x = clamp(x + (game.guide ? 2.5 : 0), V.x0, V.x1); z = clamp(z, V.z0, V.z1) + d * 0.085; if (F) { x = F.x; z = F.z; d = F.d; if (F.cut) { F.cut = false; Object.assign(cam, { x, z, d, a: F.a, y: F.y }); } } }
   cam.x = damp(cam.x, x, 3, dt); cam.z = damp(cam.z, z, 3, dt); cam.d = damp(cam.d, d, 2.2, dt);
   game.view.x = sound.cx = cam.x; game.view.d = cam.d; const s = game.shake * game.shake * 0.7, want = mode === 'lobby' ? 0.36 : mode === 'title' || mode === 'video' ? 0.24 : F?.a || V.tilt || 0.86, a = cam.a = damp(cam.a, want, 3, dt);
   camera.position.set(cam.x + rand(-s, s), cam.y + Math.sin(a) * cam.d + rand(-s, s), cam.z + Math.cos(a) * cam.d); camera.lookAt(cam.x + rand(-s, s) * 0.5, mode === 'title' || mode === 'video' ? 7.5 : (cam.y = damp(cam.y, F?.y || 0.8, 3, dt)), cam.z);
