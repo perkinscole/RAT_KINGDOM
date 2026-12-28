@@ -10,8 +10,11 @@ const FILES = {
 };
 const GAP = { squeak: 0.07, flesh: 0.05, hit: 0.06, miss: 0.05, gob: 0.08, bite: 0.08, claw: 0.12, hurt: 0.1, scuttle: 1.5 };
 
+// Which lines have a recording, and how long each one is. Made by tools/voices.py.
+const VOICES = '/assets/voices/', code = (name, text) => { let h = 2166136261; for (const b of new TextEncoder().encode(`${name}|${text}`)) h = Math.imul(h ^ b, 16777619); return (h >>> 0).toString(16).padStart(8, '0'); };
+
 export class Sound {
-  constructor() { this.buf = {}; this.last = {}; this.muted = false; this.cx = 0; }
+  constructor() { this.buf = {}; this.last = {}; this.muted = false; this.cx = 0; this.lines = {}; this.told = {}; fetch(VOICES + 'voices.json').then((r) => r.json()).then((j) => { this.lines = j; }).catch(() => {}); }
   // Browsers only allow sound after a click or key press.
   unlock() {
     if (this.ctx) { this.ctx.resume(); return; }
@@ -21,6 +24,16 @@ export class Sound {
     const load = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error('missing'); return ctx.decodeAudioData(await r.arrayBuffer()); };
     for (const [k, u] of Object.entries(FILES)) load(u).catch(() => load(u.replace('/OGG/', '/WAV/').replace('.ogg', '.wav'))).then((x) => { this.buf[k] = x; if (k === 'music' && this.wantMusic) this.music(true); }).catch(() => {});
   }
+  // Spoken lines. ready() fetches one early, say() plays it and gives its length in seconds, or 0 if nobody has recorded it.
+  ready(name, text) { const k = code(name, text); if (!this.ctx || !this.lines[k]) return null; return (this.told[k] ??= fetch(`${VOICES}${k}.mp3`).then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b)).catch(() => null)); }
+  say(name, text, { vol = 1, x = null } = {}) {
+    const len = this.lines[code(name, text)] || 0, get = this.ready(name, text), shout = x !== null; if (!shout) this.hush(); if (!get) return len; const turn = shout ? 0 : this.turn;
+    get.then((b) => {
+      const { ctx } = this; if (!b || ctx.state !== 'running' || (!shout && turn !== this.turn)) return; const s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner(); s.buffer = b; g.gain.value = vol; if (shout) { p.pan.value = clamp((x - this.cx) / 20, -0.8, 0.8); s.playbackRate.value = rand(0.95, 1.08); }
+      s.connect(g).connect(p).connect(this.out); s.start(); if (!shout) { this.speech = s; this.musicGain.gain.setTargetAtTime(0.16, ctx.currentTime, 0.15); s.onended = () => { if (this.speech === s) this.hush(); }; }
+    }); return len;
+  }
+  hush() { this.turn = (this.turn || 0) + 1; const s = this.speech; this.speech = null; if (s) { s.onended = null; try { s.stop(); } catch { /* already over */ } } this.musicGain?.gain.setTargetAtTime(0.4, this.ctx.currentTime, 0.4); }
   toggle() { this.muted = !this.muted; if (this.out) this.out.gain.value = this.muted ? 0 : 0.9; return this.muted; }
   play(name, { vol = 1, rate = 1, x = 0 } = {}) {
     const { ctx } = this; if (!ctx || ctx.state !== 'running') return;
@@ -42,6 +55,7 @@ export class Sound {
     else if (name === 'roar' || name === 'bossroar') { this.tone(110 * r, 50, 0.9, 0.4 * v, 'sawtooth'); this.hiss(500, 120, 0.9, 0.3 * v); }
     else if (name === 'over') [392, 330, 262, 196].forEach((f, i) => this.tone(f, f * 0.97, 0.5, 0.25, 'triangle', i * 0.32));
   }
+  twang(x = 0) { if (this.ctx?.state !== 'running') return; this.tone(190, 70, 0.16, 0.45, 'triangle'); this.hiss(2600, 700, 0.12, 0.3, 2, 'bandpass'); void x; }
   boom() { if (this.ctx?.state !== 'running') return; this.tone(120, 28, 0.7, 0.9); this.hiss(2600, 80, 0.8, 0.8); }
   ding(up = true) { if (this.ctx?.state !== 'running') return; const f = up ? [523, 659, 784] : [440, 349]; f.forEach((q, i) => this.tone(q, q, 0.22, 0.14, 'triangle', i * 0.07)); }
   horn() { if (this.ctx?.state !== 'running') return; for (const f of [147, 220]) { this.tone(f, f * 1.01, 0.35, 0.13, 'sawtooth'); this.tone(f * 1.33, f * 1.33, 0.8, 0.13, 'sawtooth', 0.35); } }

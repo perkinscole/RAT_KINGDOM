@@ -15,7 +15,7 @@ function* drawbridge() {
     this.tell('Porter Cullis', 'I ran out and pulled the drawbridge up behind me. That kept the rats in. It also kept the King in. I feel bad about that part.', porter);
     this.tell('Porter Cullis', 'Two ropes hold it up. They are tied to the posts by the moat. Cut both, and it comes down.', porter); yield* this.talk();
   }
-  this.goal('Go to the moat'); this.gate = 18.2; yield* this.reach(11); g.hud.banner('Cut the two ropes', 'Hit them until they are not ropes'); for (const r of L.ropes) r.hp = r.max = 12 + 6 * g.players.length; for (const [x, z] of [[8, 5.6], [13, -6.6]]) g.putKeg(x, z);
+  this.goal('Go to the moat'); this.gate = 18.2; yield* this.reach(11); g.drop('bow', 9, 2, true); g.hud.banner('Cut the two ropes', 'Hit them until they are not ropes'); for (const r of L.ropes) r.hp = r.max = 12 + 6 * g.players.length; for (const [x, z] of [[8, 5.6], [13, -6.6]]) g.putKeg(x, z);
   const bank = [this.hole(18.9, -3), this.hole(18.9, 3), this.hole(18.9, 6.4), this.hole(18.9, 0)]; let next = 0;
   while (L.ropes.some((r) => !r.broken)) {
     const left = L.ropes.filter((r) => !r.broken), all = L.ropes.reduce((a, r) => a + Math.max(0, r.hp) / r.max, 0) / 2, near = left.sort((a, b) => dist(a, this.lead()) - dist(b, this.lead()))[0]; g.guide = { x: near.x, z: near.z, hit: near }; this.goal('Cut the ropes', `${left.length} left`, 1 - all); next -= this.dt;

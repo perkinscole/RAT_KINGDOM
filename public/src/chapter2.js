@@ -35,7 +35,7 @@ function* streets() {
 function* drains() {
   const g = this.game, L = this.level; this.gate = 86; this.calm = false;
   if (this.once('drains', () => this.tell('A voice from a drain', 'Squeak.'))) yield* this.wait(0.5);
-  g.hud.banner('Shut the drains', 'Stand on a drain to push the lid across'); for (const [x, z] of [[58, 5.5], [70, 5], [48, 4.6]]) g.putKeg(x, z); let next = 1.5; const open = () => L.grates.filter((d) => d.shut < 1);
+  g.hud.banner('Shut the drains', 'Stand on a drain to push the lid across'); g.drop('bow', 52, 2, true); for (const [x, z] of [[58, 5.5], [70, 5], [48, 4.6]]) g.putKeg(x, z); let next = 1.5; const open = () => L.grates.filter((d) => d.shut < 1);
   while (open().length) {
     const left = open(); let bar = 0; for (const d of left) { const n = upright(g).filter((p) => Math.hypot(p.x - d.x, p.z - d.z) < 1.5).length; d.shake = n > 0; d.shut = Math.min(1, Math.max(0, d.shut + (n ? this.dt * Math.min(n, 2) / 7 : -this.dt * 0.05))); bar = Math.max(bar, d.shut); if (d.shut >= 1) { d.shake = false; g.sound.boom(); g.shake = 0.4; g.hud.toast(pick(['Clang. Stay down there.', 'One less hole in the world.', 'Something down there is very cross.']), '#8fd68a'); } }
     const to = left[0]; g.guide = { x: to.x, z: to.z, hold: true }; this.goal('Shut the drains', `${left.length} of 3 still open`, bar || null); next -= this.dt;

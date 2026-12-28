@@ -10,6 +10,7 @@ export class Story {
     this.stretches = chapter.stretches;
   }
   begin(k = this.at) {
+    this.game.sound.hush();
     if (k === this.at && this.mark) this.falls = (this.falls || 0) + 1; else this.falls = 0; // every failed try makes the boss a little weaker
     const g = this.game, S = this.stretches[k]; if (k !== this.at || !this.mark) this.mark = { saved: g.saved, lost: g.lost, party: 0 }; this.at = k; g.saved = this.mark.saved; g.lost = this.mark.lost;
     this.wind = true; this.rise = 0; g.clearField(); g.phase = 'story'; g.heat = k * 1.5; this.spawnT = 0; this.queue = []; this.lines = []; this.line = null; this.task = null; this.back = S.x - 12; this.gate = S.x + 14; this.focus = null; for (const o of Object.values(this.props)) o.visible = false; g.prepareCrowd(9);
@@ -27,8 +28,8 @@ export class Story {
     while (g.queue.length) this.queue.push({ type: g.queue.pop() }); this.spawnT -= dt;
     if (this.queue.length && this.spawnT <= 0 && g.rats.length < 90) { const o = this.queue.shift(); g.spawn(o.type, null, o.place || this.edge()); if (o.hungry) g.rats.at(-1).hungry = true; if (o.after) g.rats.at(-1).after = o.after; this.spawnT = rand(0.12, 0.5); }
     // Speech, one line at a time.
-    if (this.line) { this.lineT -= dt; if (this.lineT <= 0 || (this.lineT < this.lineLen - 0.4 && g.input.hit('Enter'))) { if (this.line.folk) this.line.folk.barkT = 0; this.line = null; g.hud.say(null); } }
-    else if (this.lines.length) { const l = this.line = this.lines.shift(); this.lineT = this.lineLen = 1.4 + l.text.length * 0.052; g.hud.say(l.name, l.text, l.color); if (l.folk) l.folk.barkT = 0.01; }
+    if (this.line) { this.lineT -= dt; if (this.lineT <= 0 || (this.lineT < this.lineLen - 0.4 && g.input.hit('Enter'))) { if (this.line.folk) this.line.folk.barkT = 0; this.line = null; g.hud.say(null); g.sound.hush(); } }
+    else if (this.lines.length) { const l = this.line = this.lines.shift(); const spoken = g.sound.say(l.name, l.text); this.lineT = this.lineLen = spoken ? spoken + 0.55 : 1.4 + l.text.length * 0.052; g.hud.say(l.name, l.text, l.color); if (l.folk) l.folk.barkT = 0.01; }
     if (this.line?.folk && !this.line.folk.gone) this.line.folk.anim = 'Idle_Talking_Loop'; for (const f of g.folk) if (f.anim === 'Idle_Talking_Loop' && this.line?.folk !== f) f.anim = f.rest || 'Idle_Loop';
     this.herd(); this.chapter.tick?.(this, dt);
     this.strays(dt); g.hud.goal(this.task, g);
@@ -42,7 +43,7 @@ export class Story {
   behind(x) { return { x, z: -13, ix: x + rand(-1, 1), iz: -6 }; }
   hole(x, z) { return { x, z }; }
   rats(n, kinds, places, hungry = false) { const many = Math.round(n * (0.55 + 0.45 * this.game.players.length)); for (let i = 0; i < many; i++) { const p = typeof places === 'function' ? places(i) : places?.[i % places.length]; this.queue.push({ type: kinds[i % kinds.length], place: p, hungry }); } }
-  tell(name, text, folk = null, color = '#ffd98a') { this.lines.push({ name, text, folk, color }); }
+  tell(name, text, folk = null, color = '#ffd98a') { this.lines.push({ name, text, folk, color }); this.game.sound.ready(name, text); }
   // Lines that are not repeated when a stretch is replayed.
   once(key, fn) { if (this.told.has(key)) return false; this.told.add(key); fn(); return true; }
   *talk() { while (this.line || this.lines.length) yield; }
@@ -63,7 +64,7 @@ export class Story {
     const live = this.game.players.filter((p) => !p.down); if (!this.party.length || !live.length) return; const cx = live.reduce((a, p) => a + p.x, 0) / live.length, cz = live.reduce((a, p) => a + p.z, 0) / live.length;
     this.party.forEach((f, i) => { if (f.down || !f.follow) return; const x = clamp(cx - 1.6 - (i % 3) * 1.1, this.back + 1, this.gate - 1), z = clamp(cz * 0.6 + ((i * 1.7) % 4.6) - 2.3, -6.5, 6.5), d = Math.hypot(x - f.x, z - f.z); if (d > (f.path.length ? 0.9 : 2.2)) { f.path = [{ x, z }]; f.speed = 4.9; } else f.path = []; });
   }
-  end() { for (const o of Object.values(this.props)) o.removeFromParent(); this.game.hud.say(null); this.game.hud.goal(null); this.game.guide = null; }
+  end() { for (const o of Object.values(this.props)) o.removeFromParent(); this.game.hud.say(null); this.game.sound.hush(); this.game.hud.goal(null); this.game.guide = null; }
 
   count() { const g = this.game; return `${g.saved} saved` + (g.lost ? `, ${g.lost} eaten` : ''); }
   watch(list, title) { const up = list.filter((f) => !f.down).length; this.goal(title, up ? `${up} of ${list.length} still in one piece` : 'None left. Make it hurt.'); }

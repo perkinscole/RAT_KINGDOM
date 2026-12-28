@@ -6,3 +6,4 @@ node_modules/
 *.mp4
 *.mp3
 *.wav
+!/public/assets/voices/*.mp3

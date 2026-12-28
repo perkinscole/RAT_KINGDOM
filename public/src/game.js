@@ -20,7 +20,7 @@ const ARC = { A: 1.1, B: 1.1, C: 1.35 };
 export class Game {
   constructor(ctx) {
     Object.assign(this, ctx); // scene, hordes, gore, sound, hud, camera
-    this.players = []; this.rats = []; this.corpses = []; this.pickups = []; this.kegs = []; this.queue = []; this.booms = []; this.folk = []; this.crowd = []; this.saved = this.lost = 0; this.kills = 0; this.heat = 0; this.view = { x: 0, d: 25 };
+    this.players = []; this.rats = []; this.corpses = []; this.pickups = []; this.kegs = []; this.queue = []; this.booms = []; this.bolts = []; this.folk = []; this.crowd = []; this.saved = this.lost = 0; this.kills = 0; this.heat = 0; this.view = { x: 0, d: 25 };
     this.shake = 0; this.stop = 0; this.wave = 0; this.phase = 'idle'; this.timer = 0; this.combo = 0; this.comboT = 0; this.best = 0;
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.s = new THREE.Vector3(); this.e = new THREE.Euler(0, 0, 0, 'YXZ');
     this.makeMeshes();
@@ -34,6 +34,8 @@ export class Game {
       cheese: group([wedge, yellow, 0, 0.15, -0.2], [new THREE.SphereGeometry(0.06, 7, 6), std(0xb07a08), 0.12, 0.31, 0], [new THREE.SphereGeometry(0.05, 7, 6), std(0xb07a08), 0.22, 0.31, -0.02]),
       leg: group([new THREE.SphereGeometry(0.17, 8, 6), std(0x9a5a24, { emissive: 0x241000 }), 0, 0.32, 0], [new THREE.CylinderGeometry(0.035, 0.045, 0.3, 6), std(0xe8dcc0), 0, 0.12, 0], [new THREE.SphereGeometry(0.06, 6, 5), std(0xe8dcc0), 0, 0, 0]),
       ale: group([new THREE.CylinderGeometry(0.17, 0.2, 0.4, 9), std(0x7a5530, { emissive: 0x201000 }), 0, 0.2, 0], [new THREE.IcosahedronGeometry(0.17, 0), std(0xfff4d8, { emissive: 0x443c28 }), 0, 0.43, 0], [new THREE.TorusGeometry(0.12, 0.03, 5, 9), std(0x3b2817), 0.22, 0.22, 0]),
+      bow: group([new THREE.BoxGeometry(0.1, 0.1, 0.85), std(0x6b4a2a, { emissive: 0x1a0e04 }), 0, 0.3, 0], [new THREE.BoxGeometry(0.42, 0.06, 0.08), std(0x8b9099, { metalness: 0.5, emissive: 0x1a222c }), 0.2, 0.34, 0.3, 0, 0], [new THREE.BoxGeometry(0.42, 0.06, 0.08), std(0x8b9099, { metalness: 0.5, emissive: 0x1a222c }), -0.2, 0.34, 0.3, 0, 0], [new THREE.CylinderGeometry(0.02, 0.02, 0.8, 5), std(0xe8dcc0, { emissive: 0x443c28 }), 0, 0.38, 0.08, Math.PI / 2]),
+      bolt: group([new THREE.CylinderGeometry(0.025, 0.025, 0.8, 5), std(0xc9a56a, { emissive: 0x3a2a10 }), 0, 0, 0, Math.PI / 2], [new THREE.ConeGeometry(0.06, 0.2, 5), std(0xdfe4ea, { emissive: 0x445566 }), 0, 0, 0.48, Math.PI / 2], [new THREE.BoxGeometry(0.16, 0.01, 0.18), std(0xb01818, { emissive: 0x400606 }), 0, 0, -0.34], [new THREE.BoxGeometry(0.01, 0.16, 0.18), std(0xb01818, { emissive: 0x400606 }), 0, 0, -0.34]),
       sword: group([new THREE.BoxGeometry(0.16, 1, 0.05), std(0xcfd6e0, { metalness: 0.6, roughness: 0.3, emissive: 0x223344 }), 0, 0.75, 0, 0, 0.3], [new THREE.BoxGeometry(0.5, 0.08, 0.1), std(0xc79a3a), 0.15, 0.25, 0, 0, 0.3]),
     };
     this.arcGeo = [ARC.A, ARC.B, ARC.C, Math.PI].map((a) => new THREE.RingGeometry(0.75, 1, 28, 3, Math.PI / 2 - a, a * 2).rotateX(-Math.PI / 2).rotateY(Math.PI));
@@ -53,7 +55,7 @@ export class Game {
   spot(i) { const q = this.phase !== 'idle' && this.players.find((p) => !p.dead); if (q) return { x: q.x + rand(-1, 1), z: q.z + rand(0.5, 1) }; const s = this.level.start; return { x: s.x + (i - 1.5) * 2, z: s.z }; }
   setLevel(level) { this.clearField(); this.level = level; }
   removePlayer(p) { this.unlatch(p); p.knight.remove(); p.ring.removeFromParent(); this.players = this.players.filter((q) => q !== p); this.hud.roster(this.players); if (this.phase !== 'idle') this.checkOver(); }
-  freshen(p) { Object.assign(p, { hp: MAX_HP, maxHp: MAX_HP, down: false, dead: false, bleed: 0, revive: 0, act: null, combo: 0, comboT: 0, heavyCd: 0, dodgeCd: 0, inv: 1.5, latched: 0, fast: 0, big: 0, feet: 0, step: 0, stag: 0 }); p.knight.play('Sword_Idle'); p.knight.blood.value = 0; }
+  freshen(p) { Object.assign(p, { hp: MAX_HP, maxHp: MAX_HP, down: false, dead: false, bleed: 0, revive: 0, act: null, combo: 0, comboT: 0, heavyCd: 0, dodgeCd: 0, inv: 1.5, latched: 0, fast: 0, big: 0, bow: 0, feet: 0, step: 0, stag: 0 }); p.knight.play('Sword_Idle'); p.knight.blood.value = 0; }
 
   reset() { this.clearField(); this.gore.reset(); this.wave = this.heat = 0; this.combo = this.best = this.kills = this.saved = this.lost = 0; for (const p of this.players) for (const k in p.stats) p.stats[k] = 0; }
   start() {
@@ -61,7 +63,7 @@ export class Game {
     this.phase = 'rest'; this.timer = 2.5; this.hud.banner('The Square', 'Hold it. Hose it down later.');
   }
   lineUp({ x, z }, yaw) { this.players.forEach((p, n) => { p.x = x + (n - (this.players.length - 1) / 2) * 2; p.z = z; p.yaw = yaw; p.vx = p.vz = p.kbx = p.kbz = 0; this.freshen(p); }); }
-  clearField() { for (const f of [...this.folk]) this.dismiss(f); this.guide = null; for (const o of [...this.pickups, ...this.kegs]) o.mesh.removeFromParent(); for (const l of [this.slashes, this.rings]) { l.forEach((o) => o.mesh.removeFromParent()); l.length = 0; } this.rats.length = this.corpses.length = this.pickups.length = this.kegs.length = this.queue.length = this.booms.length = 0; this.boss = null; this.hud.boss(null); }
+  clearField() { for (const f of [...this.folk]) this.dismiss(f); this.guide = null; for (const o of [...this.pickups, ...this.kegs]) o.mesh.removeFromParent(); for (const l of [this.slashes, this.rings, this.bolts]) { l.forEach((o) => o.mesh.removeFromParent()); l.length = 0; } this.rats.length = this.corpses.length = this.pickups.length = this.kegs.length = this.queue.length = this.booms.length = 0; this.boss = null; this.hud.boss(null); }
 
   updatePlayer(p, dt, rdt) {
     const inp = p.input.poll(dt, this, p); p.out = inp;
@@ -83,7 +85,7 @@ export class Game {
       a.t += dt;
       if (a.kind === 'dodge') { p.vx = a.dx * 10.5 * (1 - a.t / a.dur * 0.55); p.vz = a.dz * 10.5 * (1 - a.t / a.dur * 0.55); }
       else { speed *= a.kind === 'H' ? 0.75 : 0.42; if (!a.done && a.t >= a.hit) { a.done = true; this.strike(p, a); } }
-      if (a.t >= a.dur) { p.act = null; if (a.kind !== 'dodge' && a.kind !== 'H') { p.combo++; p.comboT = 0.45; } }
+      if (a.t >= a.dur) { p.act = null; if (a.kind !== 'dodge' && a.kind !== 'H' && a.kind !== 'X') { p.combo++; p.comboT = 0.45; } }
     }
     if (!a || a.kind !== 'dodge') { const s = p.stag > 0 ? 0.2 : 1; p.vx = damp(p.vx, mx * speed * s, k, dt); p.vz = damp(p.vz, mz * speed * s, k, dt); }
     p.kbx = damp(p.kbx, 0, 7, dt); p.kbz = damp(p.kbz, 0, 7, dt);
@@ -103,7 +105,7 @@ export class Game {
   poseKnight(p, dt) {
     const K = p.knight; K.root.position.set(p.x, 0, p.z); let yaw = p.yaw; const a = p.act;
     if (a?.kind === 'H') yaw += clamp((a.t - 0.1) / 0.5, 0, 1) * Math.PI * 4;
-    K.root.rotation.y = yaw; const s = p.big > 0 ? 1.95 : 1; K.sword.scale.setScalar(damp(K.sword.scale.x, s, 8, dt)); K.cape.rotation.x += (clamp(Math.hypot(p.vx, p.vz) * 0.1, 0, 0.7) + Math.sin(this.time * 9 + p.i) * 0.05 - (p.capeX || 0)) * 0.2; p.capeX = damp(p.capeX || 0, clamp(Math.hypot(p.vx, p.vz) * 0.1, 0, 0.7), 8, dt);
+    K.root.rotation.y = yaw; const s = p.big > 0 ? 1.95 : 1; K.sword.scale.setScalar(damp(K.sword.scale.x, s, 8, dt)); K.wield(p.bow > 0 && !p.down && a?.kind !== 'H'); K.cape.rotation.x += (clamp(Math.hypot(p.vx, p.vz) * 0.1, 0, 0.7) + Math.sin(this.time * 9 + p.i) * 0.05 - (p.capeX || 0)) * 0.2; p.capeX = damp(p.capeX || 0, clamp(Math.hypot(p.vx, p.vz) * 0.1, 0, 0.7), 8, dt);
     K.root.visible = !(p.inv > 0 && !p.down && !a && Math.sin(this.time * 38) > 0.5); K.update(dt);
     p.ring.position.set(p.x, 0.035, p.z); const r = p.down ? 1.9 : 0.62; p.ring.scale.setScalar(damp(p.ring.scale.x, r, 10, dt)); p.ring.material.opacity = p.down ? 0.45 + Math.sin(this.time * 8) * 0.3 : 0.75; p.ring.visible = !p.dead;
   }
@@ -115,13 +117,37 @@ export class Game {
   unlatch(p, fling) { for (const r of this.rats) if (r.state === 'latched' && r.host === p) { r.state = 'thrown'; r.t = 0; const a = rand(6.283), f = fling ? 8 : 3; r.kx = Math.cos(a) * f; r.kz = Math.sin(a) * f; r.y = 1; r.vy = 4; } p.latched = 0; }
   swing(p, kind, inp) {
     let yaw = inp.aim ?? (Math.hypot(inp.mx, inp.mz) > 0.25 ? Math.atan2(inp.mx, inp.mz) : p.yaw);
+    if (kind !== 'H' && p.bow > 0) { this.aimBow(p, inp, yaw); return; }
     // Gentle aim help: lean towards the nearest rat already roughly in front.
     if (kind !== 'H') { let b = null, bs = 1e9; for (const r of this.rats) { const d = Math.hypot(r.x - p.x, r.z - p.z), da = Math.abs(wrap(Math.atan2(r.x - p.x, r.z - p.z) - yaw)); if (d < 3.4 && da < (inp.aim == null ? 1.2 : 0.5) && d + da * 1.5 < bs) { bs = d + da * 1.5; b = r; } } if (b) yaw = Math.atan2(b.x - p.x, b.z - p.z); }
     const S = { A: ['Sword_Regular_A', 1.35, 0.32, 0.11], B: ['Sword_Regular_B', 1.5, 0.35, 0.13], C: ['Sword_Regular_C', 2.3, 0.56, 0.27], H: ['Sword_Regular_B', 0.9, 0.72, 0.2] }[kind];
     p.act = { kind, yaw, t: 0, dur: S[2], hit: S[3] }; p.knight.play(S[0], { once: true, speed: S[1], fade: 0.05, restart: true });
     if (kind === 'H') p.heavyCd = 3; const push = kind === 'H' ? 0 : 2.4; p.kbx += Math.sin(yaw) * push; p.kbz += Math.cos(yaw) * push;
   }
+  // A crossbow bolt goes through up to three rats. Heavy attack is still the blade.
+  aimBow(p, inp, yaw) {
+    const loose = inp.aim == null ? 0.7 : 0.16; let b = null, bs = 1e9; const see = (o) => { const d = Math.hypot(o.x - p.x, o.z - p.z), da = Math.abs(wrap(Math.atan2(o.x - p.x, o.z - p.z) - yaw)), s = d * 0.12 + da * 5; if (d < 17 && (da < loose || d < 2) && s < bs) { bs = s; b = o; } };
+    for (const r of this.rats) if (!r.away && r.state !== 'spawn') see(r); for (const o of this.level.breakables || []) if (!o.broken) see(o); if (b) yaw = Math.atan2(b.x - p.x, b.z - p.z);
+    p.act = { kind: 'X', yaw, t: 0, dur: 0.36, hit: 0.07 }; p.knight.play('Sword_Regular_A', { once: true, speed: 0.55, from: 0.28, fade: 0.05, restart: true });
+  }
+  shoot(p, a) {
+    p.bow--; const dx = Math.sin(a.yaw), dz = Math.cos(a.yaw), mesh = this.models.bolt.clone(); mesh.rotation.y = a.yaw; this.scene.add(mesh); this.bolts.push({ x: p.x + dx * 0.3, z: p.z + dz * 0.3, dx, dz, t: 0, mesh, p, hits: new Set() });
+    p.kbx -= dx * 2; p.kbz -= dz * 2; this.shake = Math.min(1, this.shake + 0.12); this.sound.twang(p.x); p.input.rumble(0.5, 80); if (p.bow <= 0) this.hud.toast(`${p.info.name} is out of bolts`, p.info.css);
+  }
+  updateBolts(dt) {
+    for (const b of this.bolts) {
+      const step = 27 * dt, x0 = b.x, z0 = b.z; b.t += dt; b.x += b.dx * step; b.z += b.dz * step;
+      const near = (o, r) => { const u = clamp((o.x - x0) * b.dx + (o.z - z0) * b.dz, 0, step); return Math.hypot(o.x - x0 - b.dx * u, o.z - z0 - b.dz * u) < r; };
+      for (const r of [...this.rats]) if (!b.gone && !b.hits.has(r) && r.hp > 0 && !r.away && r.state !== 'spawn' && near(r, r.r + 0.3)) { b.hits.add(r); this.sound.play('flesh', { x: r.x }); this.hurtRat(r, r.boss ? 3 : 4, b.dx, b.dz, 9, { p: b.p, how: 'launch' }); if (b.hits.size >= 3 || r.boss) b.gone = true; }
+      for (const k of this.kegs) if (!b.gone && near(k, 0.6)) { this.light(k, 0.1); b.gone = true; }
+      for (const o of this.level.breakables || []) if (!b.gone && !o.broken && near(o, o.r)) { o.hit(2, this); b.gone = true; }
+      for (const o of this.level.obstacles) if (!b.gone && !o.off && !o.isFolk && b.t > 0.05 && near(o, o.r * 0.8)) b.gone = true;
+      b.mesh.position.set(b.x, 0.85, b.z); if (b.t > 0.8) b.gone = true; if (b.gone) b.mesh.removeFromParent();
+    }
+    this.bolts = this.bolts.filter((b) => !b.gone);
+  }
   strike(p, a) {
+    if (a.kind === 'X') { this.shoot(p, a); return; }
     const heavy = a.kind === 'H', big = p.big > 0, reach = (heavy ? 3 : a.kind === 'C' ? 2.7 : 2.35) * (big ? 1.55 : 1), arc = heavy ? Math.PI : ARC[a.kind], dmg = (heavy ? 4 : a.kind === 'C' ? 2 : 1) * (big ? 3 : 1), force = heavy ? 9 : a.kind === 'C' ? 8 : 4;
     this.slashFx(p, a, reach, heavy); let n = 0;
     for (const r of [...this.rats]) {
@@ -252,9 +278,9 @@ export class Game {
     if (pop) { this.gore.explode(r.x, y, r.z, size * (r.boss ? 2.4 : 1), dx, dz, force * 0.75 + 1); this.sound.play('gob', { vol: 0.5, x: r.x }); }
     else if (how === 'launch') { this.corpse(r, null, dx * force * 1.4, 5.5, dz * force * 1.4, 9); this.gore.spray(r.x, y, r.z, dx, dz, 22, 7); this.gore.pool(r.x, r.z, 1.2 * size + 0.4); }
     else this.slice(r, dx, dz, force);
-    if (r.boss) { this.boss = null; this.hud.boss(null); this.shake = 1; this.hud.banner(`${r.name} is soup`, pick(this.story ? JOKES.slice(0, 9) : JOKES)); for (let i = 0; i < 4; i++) this.drop(i ? pick(['cheese', 'ale', 'sword']) : 'cheese', r.x + rand(-2, 2), r.z + rand(-2, 2)); }
+    if (r.boss) { this.boss = null; this.hud.boss(null); this.shake = 1; this.hud.banner(`${r.name} is soup`, pick(this.story ? JOKES.slice(0, 9) : JOKES)); for (let i = 0; i < 4; i++) this.drop(i ? pick(['cheese', 'ale', 'sword', 'bow']) : 'cheese', r.x + rand(-2, 2), r.z + rand(-2, 2)); }
     else if (r.type === 'monster') this.shake = Math.min(1, this.shake + 0.4);
-    if (!r.boss && Math.random() < (r.type === 'monster' ? 0.6 : 0.045)) this.drop(Math.random() < 0.6 ? 'cheese' : pick(['ale', 'sword']), r.x, r.z);
+    if (!r.boss && Math.random() < (r.type === 'monster' ? 0.6 : 0.045)) this.drop(Math.random() < 0.55 ? 'cheese' : pick(['ale', 'sword', 'bow']), r.x, r.z);
   }
   // Two copies of the rat, each missing the other's half.
   slice(r, dx, dz, force) {
@@ -294,12 +320,14 @@ export class Game {
     if (bound) { o.x = clamp(o.x, Math.max(B.x0, walker && this.story ? this.story.back : -1e9) + r, Math.min(B.x1, walker && this.story ? this.story.gate : 1e9) - r); o.z = clamp(o.z, B.z0 + r, B.z1 - r); }
   }
   ring(x, z, r, life, color) { const mesh = new THREE.Mesh(this.discGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false })); mesh.position.set(x, 0.04, z); mesh.scale.setScalar(r); mesh.renderOrder = 1; this.scene.add(mesh); this.rings.push({ mesh, t: 0, life }); }
-  drop(kind, x, z) { const mesh = this.models[kind].clone(); const o = { x, z }; this.collide(o, 0.5, true, true); mesh.position.set(o.x, 0.3, o.z); this.scene.add(mesh); this.pickups.push({ kind, x: o.x, z: o.z, mesh, t: 0 }); }
+  // stay: it waits to be found, and does not fade away.
+  drop(kind, x, z, stay = false) { const mesh = this.models[kind].clone(); const o = { x, z }; this.collide(o, 0.5, true, true); mesh.position.set(o.x, 0.3, o.z); this.scene.add(mesh); this.pickups.push({ kind, x: o.x, z: o.z, mesh, t: 0, stay }); }
   take(p, c) {
     if (c.kind === 'cheese') { if (p.hp >= p.maxHp) return; p.hp = Math.min(p.maxHp, p.hp + 2); p.stats.cheese++; this.sound.munch(); this.hud.toast(pick(['Found cheese on the floor. Ate it.', 'Five second rule.', 'Tastes like victory. And rat.']), p.info.css); }
     if (c.kind === 'leg') { if (p.hp >= p.maxHp) return; p.hp = Math.min(p.maxHp, p.hp + 1); this.sound.munch(); this.hud.toast('Fresh chicken. Extremely fresh.', p.info.css); }
     if (c.kind === 'ale') { p.fast = 10; this.sound.munch(); this.hud.toast(`${p.info.name} drank the questionable ale`, p.info.css); }
-    if (c.kind === 'sword') { p.big = 10; this.sound.ding(); this.hud.toast(`${p.info.name} is compensating for something`, p.info.css); }
+    if (c.kind === 'bow') { p.bow = 14; p.big = 0; this.sound.ding(); this.hud.toast(`${p.info.name} found a crossbow. Attack to shoot.`, p.info.css); }
+    if (c.kind === 'sword') { p.big = 10; p.bow = 0; this.sound.ding(); this.hud.toast(`${p.info.name} is compensating for something`, p.info.css); }
     c.gone = true; c.mesh.removeFromParent(); this.pickups = this.pickups.filter((q) => !q.gone);
   }
   addKegs() { const spots = this.level.kegs.filter(([x, z]) => !this.kegs.some((k) => Math.hypot(k.x - x, k.z - z) < 1)); while (this.kegs.length < 4 && spots.length) this.putKeg(...spots.splice((Math.random() * spots.length) | 0, 1)[0]); }
@@ -314,7 +342,7 @@ export class Game {
     for (const o of this.kegs) if (o !== k && Math.hypot(o.x - k.x, o.z - k.z) < R + 1) this.light(o, 0.18);
   }
   updateField(dt) {
-    for (const c of this.pickups) { c.t += dt; c.mesh.rotation.y += dt * 2; c.mesh.position.y = 0.35 + Math.sin(c.t * 3) * 0.1; c.mesh.visible = c.t < 14 || Math.sin(c.t * 20) > 0; if (c.t > 18) { c.gone = true; c.mesh.removeFromParent(); } } this.pickups = this.pickups.filter((c) => !c.gone);
+    for (const c of this.pickups) { c.t += dt; c.mesh.rotation.y += dt * 2; c.mesh.position.y = 0.35 + Math.sin(c.t * 3) * 0.1; c.mesh.visible = c.stay || c.t < 14 || Math.sin(c.t * 20) > 0; if (c.t > 18 && !c.stay) { c.gone = true; c.mesh.removeFromParent(); } } this.pickups = this.pickups.filter((c) => !c.gone);
     const blown = []; for (const k of this.kegs) if (k.fuse !== null) { k.fuse -= dt; k.mesh.scale.setScalar(1 + Math.sin(k.fuse * 50) * 0.07); if (k.fuse <= 0) blown.push(k); } if (blown.length) { this.kegs = this.kegs.filter((k) => !blown.includes(k)); blown.forEach((k) => this.boom(k)); }
     for (const s of this.slashes) { s.t += dt; const f = s.t / 0.16; s.mesh.scale.setScalar(s.reach * (0.75 + f * 0.25)); s.mesh.material.opacity = 0.6 * (1 - f); if (f >= 1) { s.mesh.material.dispose(); s.mesh.removeFromParent(); } } this.slashes = this.slashes.filter((s) => s.t < 0.16);
     for (const r of this.rings) { r.t += dt; r.mesh.material.opacity = 0.12 + 0.3 * r.t / r.life; if (r.t >= r.life) { r.mesh.material.dispose(); r.mesh.removeFromParent(); } } this.rings = this.rings.filter((r) => r.t < r.life);
@@ -331,7 +359,7 @@ export class Game {
   }
   prepareCrowd(n) { while (this.crowd.length < n) { const b = new Folk(this.scene); b.free = true; b.root.visible = false; this.crowd.push(b); } }
   dismiss(f) { f.gone = true; f.body.free = true; f.body.root.visible = false; this.folk = this.folk.filter((q) => q !== f); }
-  bark(f, text) { f.bark = BARKS[text] ? pick(BARKS[text]) : text; f.barkT = 1.6 + f.bark.length * 0.045; }
+  bark(f, text) { f.bark = BARKS[text] ? pick(BARKS[text]) : text; f.barkT = 1.6 + f.bark.length * 0.045; if (Math.abs(f.x - this.view.x) < 24 && !(this.time - this.shoutT < 1.1)) { this.shoutT = this.time; this.sound.say('', f.bark, { vol: this.story?.line ? 0.3 : 0.65, x: f.x }); } }
   send(f, path, speed = 4.3) { f.path = [...path]; f.speed = speed * rand(0.93, 1.07); }
   save(f) {
     if (f.down || f.counted) return; f.counted = true; f.prey = false; this.saved++; const near = this.players.filter((p) => !p.down).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0]; if (near) near.stats.saved++;
@@ -350,7 +378,7 @@ export class Game {
       let wx = 0, wz = 0; const g = f.path[0];
       if (g) {
         wx = g.x - f.x; wz = g.z - f.z; const d = Math.hypot(wx, wz) || 1; wx /= d; wz /= d;
-        if (d < 0.7) { f.path.shift(); if (!f.path.length) { if (f.home) { this.save(f); if (Math.random() < 0.7) this.drop(pick(['cheese', 'cheese', 'ale', 'sword']), clamp(f.x, this.level.bounds.x0 + 2, this.level.bounds.x1 - 2), f.z); this.dismiss(f); continue; } f.onArrive?.(f); f.onArrive = null; if (f.gone) continue; } }
+        if (d < 0.7) { f.path.shift(); if (!f.path.length) { if (f.home) { this.save(f); if (Math.random() < 0.7) this.drop(pick(['cheese', 'cheese', 'ale', 'sword', 'bow']), clamp(f.x, this.level.bounds.x0 + 2, this.level.bounds.x1 - 2), f.z); this.dismiss(f); continue; } f.onArrive?.(f); f.onArrive = null; if (f.gone) continue; } }
         // Give rats a wide berth.
         if (f.prey) for (const r of this.rats) { const dx = f.x - r.x, dz = f.z - r.z, q = Math.hypot(dx, dz) || 1; if (q < 3) { const k = (3 - q) * 0.45; wx += dx / q * k; wz += dz / q * k; } }
         [wx, wz] = this.steer(f, wx, wz, 0.4, f.speed - 4); const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l; }
@@ -365,7 +393,7 @@ export class Game {
 
   // ---------- waves ----------
   nextWave() {
-    const w = this.heat = ++this.wave, crowd = 0.55 + 0.45 * this.players.length; for (const p of this.players) if (p.down) this.stand(p, 3); this.addKegs(); this.queue.length = 0;
+    const w = this.heat = ++this.wave, crowd = 0.55 + 0.45 * this.players.length; for (const p of this.players) if (p.down) this.stand(p, 3); this.addKegs(); this.queue.length = 0; if (w % 3 === 2) this.drop('bow', rand(-9, 9), rand(3, 8), true);
     let budget = (5 + w * 3.2) * crowd; const kinds = ['rat', 'rat', 'baby', 'baby']; if (w >= 3) kinds.push('spikey'); if (w >= 6) kinds.push('spikey', 'rat'); if (w >= 4) kinds.push('monster');
     if (w % 5 === 0) { budget *= 0.6; this.spawn('monster', BOSSES[(w / 5 - 1) % BOSSES.length]); this.hud.banner(this.boss.name, `Wave ${w}. It has been eating well.`); } else this.hud.banner(`Wave ${w}`, w === 1 ? 'Here they come.' : pick(JOKES));
     let big = 0; while (budget > 0) { let k = pick(kinds); if (k === 'monster' && ++big > 1 + w / 4) k = 'rat'; budget -= RATS[k].cost; this.queue.push(k); }
@@ -385,7 +413,7 @@ export class Game {
   update(rdt) {
     this.stop = Math.max(0, this.stop - rdt); const dt = this.stop > 0 ? rdt * 0.08 : rdt; this.time = (this.time || 0) + dt; this.shake = Math.max(0, this.shake - rdt * 1.6); this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
     for (const p of [...this.players]) this.updatePlayer(p, dt, rdt);
-    this.updateFolk(dt); this.updateRats(dt); this.updateCorpses(dt); this.updateField(dt); if (this.story) this.story.update(dt); else this.updateWaves(dt); this.gore.update(dt); this.draw(); this.hud.update(this);
+    this.updateFolk(dt); this.updateRats(dt); this.updateCorpses(dt); this.updateBolts(dt); this.updateField(dt); if (this.story) this.story.update(dt); else this.updateWaves(dt); this.gore.update(dt); this.draw(); this.hud.update(this);
   }
   dip(o) { for (const n of this.level.narrows || []) if (o.x > n.x0 && o.x < n.x1 && Math.abs(o.z - n.z) > n.half) return 0.45; return 0; } // swimming
   draw() {

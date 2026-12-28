@@ -42,6 +42,8 @@ Other devices on the Wi-Fi can open only the controller page, not the game or yo
 
 The rat models, music and creature sounds are **not in this repository**, because their licences do not allow sharing them or came without one. The game reads them from the folder that contains `Characters`: either the folder this one sits in, `./art`, or wherever `ART_DIR` points. Newer versions of the knights in `Characters/Web Characters/models` are used in place of the ones in `public/assets/knights`. Without the folder it uses stand-in small rats and made-up sounds. The big rats are made in code, so they always look right.
 
+The voices in `public/assets/voices` are placeholders made with [Kokoro](https://github.com/hexgrad/kokoro), an open speech model (Apache 2.0). After changing dialogue, run `tools/voices.py` to record the new lines. A line with no recording still shows as text.
+
 Included here: Cole's four knight models in `public/assets/knights`, on the Quaternius rig and motions (CC0), `public/assets/knight.glb`, cut down from the [Quaternius](https://quaternius.com) Universal Animation Library (CC0), and [three.js](https://threejs.org) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (both MIT). Everything else you see, including the armour, town and gore, is made in code.
 
 ## Code

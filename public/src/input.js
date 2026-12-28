@@ -88,7 +88,7 @@ export class Bot {
     if (!best) return { ...idle, dodge: p.latched > 0 && this.t % 1 < dt };
     const v = to(best), orbit = Math.sin(this.t * 0.7 + p.i * 2) * 0.8;
     const s = bd > 2 ? 1 : -0.35;
-    return { mx: (v.mx * s - v.mz * orbit * 0.6), mz: (v.mz * s + v.mx * orbit * 0.6), aim: Math.atan2(v.mx, v.mz), attack: bd < 2.4, heavy: bd < 2 && this.t % 4 < 0.2,
+    return { mx: (v.mx * s - v.mz * orbit * 0.6), mz: (v.mz * s + v.mx * orbit * 0.6), aim: Math.atan2(v.mx, v.mz), attack: bd < (p.bow > 0 ? 12 : 2.4), heavy: bd < 2 && this.t % 4 < 0.2,
       dodge: (best.state === 'windup' && bd < 2.6 && Math.random() < dt * 3) || (p.latched > 1 && Math.random() < dt * 2) };
   }
   rumble() {}

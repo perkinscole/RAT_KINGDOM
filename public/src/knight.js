@@ -83,4 +83,15 @@ export class Knight extends Body {
     const face = new THREE.MeshStandardMaterial({ map: crest(this.info.color, this.i), roughness: 0.7 }); this.bloody(face);
     this.tpose(true); put('lowerarm_l', sg, face, 0.63, 1.44, -0.0, 0, 0, H); this.tpose(false);
   }
+  // Swaps the blade for a crossbow, held in the same hand, and back.
+  wield(bow) {
+    if (bow === !!this.bow?.visible) return; if (!this.bow) this.bow = this.makeBow(); this.bow.visible = bow; this.sword.visible = !bow;
+  }
+  makeBow() {
+    const b = new THREE.Group(), wood = this.mat({ color: 0x6b4a2a, roughness: 0.8, flatShading: true }), steel = this.mat({ color: 0x8b9099, metalness: 0.5, roughness: 0.4, flatShading: true }), cord = new THREE.MeshBasicMaterial({ color: 0xd8c9a0 });
+    const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; b.add(o); }, box = (...a) => new THREE.BoxGeometry(...a);
+    // Built pointing along +z, with up along +y.
+    add(box(0.07, 0.09, 0.95), wood, 0, 0, 0.18); add(box(0.08, 0.16, 0.2), wood, 0, -0.04, -0.28); for (const s of [-1, 1]) { add(box(0.3, 0.05, 0.07), steel, s * 0.14, 0.03, 0.58, 0, s * 0.18); add(box(0.26, 0.045, 0.055), steel, s * 0.38, 0.03, 0.49, 0, s * 0.5); add(box(0.5, 0.012, 0.012), cord, s * 0.24, 0.06, 0.28, 0, -s * 0.5); } add(new THREE.CylinderGeometry(0.018, 0.018, 0.6, 5), steel, 0, 0.07, 0.38, Math.PI / 2); add(new THREE.TorusGeometry(0.07, 0.014, 5, 9), steel, 0, 0.02, 0.7);
+    this.root.add(b); b.position.set(0.12, 1.12, 0.32); return b;
+  }
 }
