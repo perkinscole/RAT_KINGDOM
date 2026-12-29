@@ -26,11 +26,11 @@ export class Sound {
   }
   // Spoken lines. ready() fetches one early, say() plays it and gives its length in seconds, or 0 if nobody has recorded it.
   ready(name, text) { const k = code(name, text); if (!this.ctx || !this.lines[k]) return null; return (this.told[k] ??= (this.pack ??= fetch(VOICES + 'voices.bin').then((r) => r.arrayBuffer())).then((b) => this.ctx.decodeAudioData(b.slice(this.lines[k][1], this.lines[k][1] + this.lines[k][2]))).catch(() => null)); }
-  say(name, text, { vol = 1, x = null } = {}) {
-    const len = this.lines[code(name, text)]?.[0] || 0, get = this.ready(name, text), shout = x !== null; if (!shout) this.hush(); if (!get) return len; const turn = shout ? 0 : this.turn;
+  say(name, text) {
+    const len = this.lines[code(name, text)]?.[0] || 0, get = this.ready(name, text); this.hush(); if (!get) return len; const turn = this.turn;
     get.then((b) => {
-      const { ctx } = this; if (!b || ctx.state !== 'running' || (!shout && turn !== this.turn)) return; const s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner(); s.buffer = b; g.gain.value = vol; if (shout) { p.pan.value = clamp((x - this.cx) / 20, -0.8, 0.8); s.playbackRate.value = rand(0.95, 1.08); }
-      s.connect(g).connect(p).connect(this.out); s.start(); if (!shout) { this.speech = s; this.musicGain.gain.setTargetAtTime(0.16, ctx.currentTime, 0.15); s.onended = () => { if (this.speech === s) this.hush(); }; }
+      const { ctx } = this; if (!b || ctx.state !== 'running' || turn !== this.turn) return; const s = this.speech = ctx.createBufferSource(); s.buffer = b; s.connect(this.out); s.start();
+      this.musicGain.gain.setTargetAtTime(0.16, ctx.currentTime, 0.15); s.onended = () => { if (this.speech === s) this.hush(); };
     }); return len;
   }
   hush() { this.turn = (this.turn || 0) + 1; const s = this.speech; this.speech = null; if (s) { s.onended = null; try { s.stop(); } catch { /* already over */ } } this.musicGain?.gain.setTargetAtTime(0.4, this.ctx.currentTime, 0.4); }

@@ -25,7 +25,7 @@ function* wall() {
     if (next < 0) { next = 5; if (g.rats.length < 14 + 6 * g.players.length) this.rats(6 + t / 16, ['rat', 'baby', 'rat', 'spikey', 'rat'], (i) => { const o = pick(L.pots).x + rand(-4, 4), x = Math.abs(o - at) < 22 ? o : at + rand(-9, 9); return i % 3 ? over(x) : under(x); }); }
     if (big < 0) { big = 24; this.rats(0.8, ['monster'], () => over(at + rand(-4, 6))); } yield;
   }
-  g.guide = null; g.sound.horn(); g.hud.banner('Here comes the town', 'Better late than eaten'); const help = [[CAST.constable, 0], [CAST.barry, 1.6], [CAST.gord, -1.6], [null, 3], [null, -3]].map(([c, z], i) => { const f = this.person(c, g.view.x - 22 - i, z, { tough: true, ghost: true }); g.send(f, [{ x: 50 + i, z: z - 2 }], 5.4); return f; }); g.bark(help[1], 'I brought my hammer!'); g.bark(help[3], 'GET OFF OUR WALL!');
+  g.guide = null; g.sound.horn(); g.hud.banner('Here comes the town', 'Better late than eaten'); const help = [[CAST.constable, 0], [CAST.barry, 1.6], [CAST.gord, -1.6], [null, 3], [null, -3]].map(([c, z], i) => { const f = this.person(c, g.view.x - 22 - i, z, { tough: true, ghost: true }); g.send(f, [{ x: 50 + i, z: z - 2 }], 5.4); return f; });
   // They throw whatever they have.
   let throws = 0; this.goal('Finish them off'); while (this.queue.length || g.rats.length) { throws -= this.dt; if (throws < 0 && g.rats.length) { throws = 0.7; const r = pick(g.rats), f = pick(help); if (dist(r, f) < 16) { g.hurtRat(r, 2, 1, 0, 5, { how: 'launch' }); g.sound.play('hit', { x: r.x }); } } yield; }
   const watch = help[0]; this.gate = 66; this.goal('Go to the tower'); yield* this.reach(46); while (watch.path.length) yield; watch.face = this.lead();

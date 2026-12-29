@@ -28,8 +28,8 @@ export class Story {
     while (g.queue.length) this.queue.push({ type: g.queue.pop() }); this.spawnT -= dt;
     if (this.queue.length && this.spawnT <= 0 && g.rats.length < 90) { const o = this.queue.shift(); g.spawn(o.type, null, o.place || this.edge()); if (o.hungry) g.rats.at(-1).hungry = true; if (o.after) g.rats.at(-1).after = o.after; this.spawnT = rand(0.12, 0.5); }
     // Speech, one line at a time.
-    if (this.line) { this.lineT -= dt; if (this.lineT <= 0 || (this.lineT < this.lineLen - 0.4 && g.input.hit('Enter'))) { if (this.line.folk) this.line.folk.barkT = 0; this.line = null; g.hud.say(null); g.sound.hush(); } }
-    else if (this.lines.length) { const l = this.line = this.lines.shift(); const spoken = g.sound.say(l.name, l.text); this.lineT = this.lineLen = spoken ? spoken + 0.55 : 1.4 + l.text.length * 0.052; g.hud.say(l.name, l.text, l.color); if (l.folk) l.folk.barkT = 0.01; }
+    if (this.line) { this.lineT -= dt; if (this.lineT <= 0 || (this.lineT < this.lineLen - 0.4 && g.input.hit('Enter'))) { this.line = null; g.hud.say(null); g.sound.hush(); } }
+    else if (this.lines.length) { const l = this.line = this.lines.shift(); const spoken = g.sound.say(l.name, l.text); this.lineT = this.lineLen = spoken ? spoken + 0.55 : 1.4 + l.text.length * 0.052; g.hud.say(l.name, l.text, l.color); }
     if (this.line?.folk && !this.line.folk.gone) this.line.folk.anim = 'Idle_Talking_Loop'; for (const f of g.folk) if (f.anim === 'Idle_Talking_Loop' && this.line?.folk !== f) f.anim = f.rest || 'Idle_Loop';
     this.herd(); this.chapter.tick?.(this, dt);
     this.strays(dt); g.hud.goal(this.task, g);
@@ -56,7 +56,7 @@ export class Story {
   // People running past with rats behind them. Everyone who gets off the screen alive counts.
   strays(dt) {
     const g = this.game; if (!this.calm) return; this.strayT = (this.strayT ?? 1.5) - dt; if (this.strayT > 0 || g.folk.length > 6) return; this.strayT = rand(3.5, 6.5);
-    const e = this.edge(1); if (e.x > this.gate + 26) return; const f = this.person(null, e.x, rand(-3, 5), { prey: true, leaving: true }); g.send(f, [{ x: g.view.x - 60, z: rand(-2, 5) }], 4.4); g.bark(f, 'flee'); g.sound.scream(f.x); if (Math.random() < 0.7) for (let i = 0; i < 1 + (Math.random() * 2 | 0); i++) this.queue.push({ type: pick(['rat', 'baby', 'rat']), place: { x: e.x + 3 + i, z: f.z, ix: e.x - 4, iz: f.z }, hungry: true });
+    const e = this.edge(1); if (e.x > this.gate + 26) return; const f = this.person(null, e.x, rand(-3, 5), { prey: true, leaving: true }); g.send(f, [{ x: g.view.x - 60, z: rand(-2, 5) }], 4.4); g.sound.scream(f.x); if (Math.random() < 0.7) for (let i = 0; i < 1 + (Math.random() * 2 | 0); i++) this.queue.push({ type: pick(['rat', 'baby', 'rat']), place: { x: e.x + 3 + i, z: f.z, ix: e.x - 4, iz: f.z }, hungry: true });
   }
   // Followers: they trail the knights, and rats would like a word with them.
   recruit(f) { Object.assign(f, { prey: true, hp: 7, max: 7, follow: true, rest: 'Idle_Loop', anim: 'Idle_Loop' }); this.party.push(f); }

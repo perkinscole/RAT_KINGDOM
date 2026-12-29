@@ -14,7 +14,6 @@ export const RATS = {
 };
 const BOSSES = ['Fat Morris', 'The Duchess of Drains', 'Gristle', 'Big Cheese', 'Old Nibbles, Eater of Priests'];
 const JOKES = ['Mind the bits.', 'The mop budget has been exceeded.', 'Someone fetch a bigger shovel.', 'The butcher called. He is impressed.', 'That was somebody\'s mother. A rat\'s, but still.', 'Your armour will need soaking.', 'The crows send their thanks.', 'Local cat resigns in shame.', 'Tonight\'s special: stew.', 'Please do not lick the fountain.'];
-const BARKS = { flee: ['Rats! RATS!', 'My turnips!', 'Not the face!', 'Run, you armoured idiots!', 'They ate my hat!', 'I left the stove on!', 'Why are they so BIG?', 'It winked at me!'], saved: ['Bless your stupid hats!', 'I owe you a cheese!', 'You smell awful. Thank you!', 'I\'ll name a goat after you!', 'My heroes! Mind the carpet!'], hurt: ['Aaagh! My good leg!', 'It bit my bottom!', 'Get it OFF!', 'Tell my wife she was right!'] };
 const TIPS = [[4, 'Hold attack, then let go, for a power attack.'], [12, 'Hold block to stop a bite. Block at the last moment to stun the biter.']];
 const MAX_HP = 6, MAX_ALIVE = 110;
 const FULL = 0.8, RED = new THREE.Color(0xff2a12); // seconds to a full power attack
@@ -397,25 +396,24 @@ export class Game {
   addFolk(look, x, z, yaw = 0) {
     let body = look ? this.crowd.find((b) => b.free && b.look === look) : pick(this.crowd.filter((b) => b.free && !b.cast)); if (!body) { body = new Folk(this.scene, look || {}); body.cast = !!look; if (look) body.look = look; this.crowd.push(body); }
     body.free = false; body.root.visible = true; body.blood.value = 0; if (!look) body.name = nextName();
-    const f = { isFolk: true, body, name: body.name, x, z, yaw, vx: 0, vz: 0, hp: 5, max: 5, inv: 1, t: 0, path: [], anim: 'Idle_Loop', prey: false, down: false, bark: '', barkT: 0, r: 0.35 }; body.play('Idle_Loop', { restart: true }); this.folk.push(f); return f;
+    const f = { isFolk: true, body, name: body.name, x, z, yaw, vx: 0, vz: 0, hp: 5, max: 5, inv: 1, t: 0, path: [], anim: 'Idle_Loop', prey: false, down: false, r: 0.35 }; body.play('Idle_Loop', { restart: true }); this.folk.push(f); return f;
   }
   prepareCrowd(n) { while (this.crowd.length < n) { const b = new Folk(this.scene); b.free = true; b.root.visible = false; this.crowd.push(b); } }
   dismiss(f) { f.gone = true; f.body.free = true; f.body.root.visible = false; this.folk = this.folk.filter((q) => q !== f); }
-  bark(f, text) { f.bark = BARKS[text] ? pick(BARKS[text]) : text; f.barkT = 1.6 + f.bark.length * 0.045; if (Math.abs(f.x - this.view.x) < 24 && !(this.time - this.shoutT < 1.1)) { this.shoutT = this.time; this.sound.say('', f.bark, { vol: this.story?.line ? 0.3 : 0.65, x: f.x }); } }
   send(f, path, speed = 4.3) { f.path = [...path]; f.speed = speed * rand(0.93, 1.07); }
   save(f) {
     if (f.down || f.counted) return; f.counted = true; f.prey = false; this.saved++; const near = this.players.filter((p) => !p.down).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0]; if (near) near.stats.saved++;
-    if (!this.folk.some((q) => q !== f && q.barkT > 1 && Math.hypot(q.x - f.x, q.z - f.z) < 3)) this.bark(f, 'saved'); this.sound.ding(); this.hud.toast(`${f.name} is safe`, '#8fd68a');
+    this.sound.ding(); this.hud.toast(`${f.name} is safe`, '#8fd68a');
   }
   hurtFolk(f, dmg, dx, dz) {
-    if (f.down || f.inv > 0 || f.tough) return false; f.hp -= dmg; f.inv = 1.9 - this.players.length * 0.15; f.body.flash.value = 1; f.body.blood.value = Math.min(1, f.body.blood.value + 0.3); this.gore.spray(f.x, 1, f.z, dx, dz, 14, 4); this.sound.play('bite', { x: f.x }); if (Math.random() < 0.6) this.bark(f, 'hurt');
+    if (f.down || f.inv > 0 || f.tough) return false; f.hp -= dmg; f.inv = 1.9 - this.players.length * 0.15; f.body.flash.value = 1; f.body.blood.value = Math.min(1, f.body.blood.value + 0.3); this.gore.spray(f.x, 1, f.z, dx, dz, 14, 4); this.sound.play('bite', { x: f.x });
     if (f.hp > 0) { f.vx += dx * 3; f.vz += dz * 3; return true; }
-    f.down = true; f.prey = false; f.t = 0; this.lost++; f.barkT = 0; this.sound.scream(f.x, 1.4); this.gore.burst(f.x, 1, f.z, 50, 4.5); this.gore.pool(f.x, f.z, 2.6, 0.9); for (let i = 0; i < 5; i++) this.gore.gib(pick(['meat', 'gut', 'bone', 'fat']), f.x, 0.9, f.z, rand(-3, 3), rand(2, 5), rand(-3, 3), 0.8); f.body.blood.value = 1;
+    f.down = true; f.prey = false; f.t = 0; this.lost++; this.sound.scream(f.x, 1.4); this.gore.burst(f.x, 1, f.z, 50, 4.5); this.gore.pool(f.x, f.z, 2.6, 0.9); for (let i = 0; i < 5; i++) this.gore.gib(pick(['meat', 'gut', 'bone', 'fat']), f.x, 0.9, f.z, rand(-3, 3), rand(2, 5), rand(-3, 3), 0.8); f.body.blood.value = 1;
     this.hud.toast(pick([`${f.name} has been eaten`, `${f.name} is mostly in the rat now`, `Rats 1, ${f.name} 0`]), '#ff8a72'); return true;
   }
   updateFolk(dt) {
     for (const f of [...this.folk]) {
-      f.t += dt; f.inv -= dt; f.barkT -= dt; const B = f.body;
+      f.t += dt; f.inv -= dt; const B = f.body;
       if (f.down) { B.play('Death01', { once: true, speed: 1.6 }); if (f.t > 9) B.root.position.y -= dt * 0.3; if (f.t > 12) { B.root.position.y = 0; this.dismiss(f); continue; } if (f.t < 0.1) B.root.position.set(f.x, 0, f.z); B.update(dt); continue; }
       let wx = 0, wz = 0; const g = f.path[0];
       if (g) {
@@ -427,7 +425,7 @@ export class Game {
       }
       const sp = f.speed || 0; f.vx = damp(f.vx, wx * sp, 9, dt); f.vz = damp(f.vz, wz * sp, 9, dt); f.x += f.vx * dt; f.z += f.vz * dt; if (!f.ghost) this.collide(f, 0.35, false, true);
       const v = Math.hypot(f.vx, f.vz); if (v > 0.5) f.yaw = turn(f.yaw, Math.atan2(f.vx, f.vz), 10, dt); else if (f.face) f.yaw = turn(f.yaw, Math.atan2(f.face.x - f.x, f.face.z - f.z), 6, dt);
-      if (v > 3.2) B.play('Sprint_Loop', { speed: v / 5 }); else if (v > 0.5) B.play('Walk_Loop', { speed: v / 1.5 }); else B.play(f.barkT > 0 && f.anim === 'Idle_Loop' ? 'Idle_Talking_Loop' : f.anim, { fade: 0.25 });
+      if (v > 3.2) B.play('Sprint_Loop', { speed: v / 5 }); else if (v > 0.5) B.play('Walk_Loop', { speed: v / 1.5 }); else B.play(this.story?.line?.folk === f && f.anim === 'Idle_Loop' ? 'Idle_Talking_Loop' : f.anim, { fade: 0.25 });
       B.root.position.set(f.x, 0, f.z); B.root.rotation.y = f.yaw; B.root.visible = Math.abs(f.x - this.view.x) < 26; if (B.root.visible) B.update(dt);
       if (f.leaving && Math.abs(f.x - this.view.x) > 24) { if (f.prey) this.save(f); this.dismiss(f); }
     }
@@ -445,7 +443,7 @@ export class Game {
     if (this.phase === 'rest') { this.timer -= dt; if (this.timer <= 0) this.nextWave(); return; }
     if (this.phase !== 'fight') return;
     // Someone always picks the worst moment to leave the house.
-    this.fleeT -= dt; if (this.fleeN && this.fleeT <= 0 && this.rats.length) { this.fleeN--; this.fleeT = rand(5, 11); const d = pick(this.level.doors), a = pick(this.level.alleys.filter((q) => Math.hypot(q.ix - d.x, q.iz - d.z) > 14)), f = this.addFolk(null, d.x, d.z); f.prey = true; this.send(f, [{ x: a.ix, z: a.iz }, { x: a.x, z: a.z }]); f.home = true; this.bark(f, 'flee'); this.sound.scream(f.x); }
+    this.fleeT -= dt; if (this.fleeN && this.fleeT <= 0 && this.rats.length) { this.fleeN--; this.fleeT = rand(5, 11); const d = pick(this.level.doors), a = pick(this.level.alleys.filter((q) => Math.hypot(q.ix - d.x, q.iz - d.z) > 14)), f = this.addFolk(null, d.x, d.z); f.prey = true; this.send(f, [{ x: a.ix, z: a.iz }, { x: a.x, z: a.z }]); f.home = true; this.sound.scream(f.x); }
     this.spawnT -= dt; if (this.queue.length && this.spawnT <= 0 && this.rats.length < MAX_ALIVE) { const n = Math.min(this.queue.length, 1 + (Math.random() * (1 + this.wave / 3)) | 0 || 1); for (let i = 0; i < n; i++) this.spawn(this.queue.pop()); this.spawnT = rand(0.25, 1.1) * Math.max(0.3, 1 - this.wave * 0.05); }
     if (!this.queue.length && !this.rats.length) { this.phase = 'rest'; this.timer = 4.5; this.sound.ding(); this.drop('cheese', rand(-4, 4), rand(4, 8)); for (const p of this.players) if (!p.down) p.hp = Math.min(p.maxHp, p.hp + 1); this.hud.toast('Quiet. Too quiet.'); }
   }

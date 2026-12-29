@@ -28,13 +28,13 @@ export class Hud {
   // What the story wants right now. bar: 0 to 1, or null for none.
   goal(task) { $('wave').textContent = task?.title || ''; $('left').textContent = task?.detail || ''; const b = task?.bar; $('goalbar').hidden = b == null; if (b != null) $('goalfill').style.width = b * 100 + '%'; }
   say(name, text, color) { const s = $('say'); s.hidden = !name; if (name) { s.style.setProperty('--c', color); s.firstChild.textContent = name; s.lastChild.textContent = text; } }
-  // Speech bubbles and health over townspeople. Anyone in danger off the screen is shown at its edge.
+  // Health over townspeople. Anyone in danger off the screen is shown at its edge.
   tags(g, camera) {
     this.pool ??= []; this.v ??= camera.position.clone(); let n = 0; const W = innerWidth, H = innerHeight;
     for (const f of g.folk) {
-      if (f.down || !(f.barkT > 0 || f.prey)) continue; const v = this.v.set(f.x, 2.15, f.z).project(camera); let x = (v.x + 1) * W / 2, y = (1 - v.y) * H / 2; const off = x < 0 || x > W; if (off && (!f.prey || f.hp >= f.max)) continue; x = Math.max(off ? 70 : 0, Math.min(W - (off ? 70 : 0), x)); y = Math.max(120, y);
-      const t = this.pool[n] ??= (() => { const e = el('tag', '<div class="life"><i></i></div><div class="bub"></div>'); $('tags').append(e); return { e, life: e.firstChild, fill: e.firstChild.firstChild, bub: e.lastChild }; })(); n++;
-      t.e.hidden = false; t.e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; t.e.classList.toggle('edge', off); t.life.hidden = !f.prey; t.fill.style.width = Math.max(0, f.hp / f.max) * 100 + '%'; t.life.classList.toggle('low', f.hp <= f.max / 2); const text = off ? 'Help!' : f.barkT > 0 ? f.bark : ''; t.bub.hidden = !text; if (t.bub.textContent !== text) t.bub.textContent = text;
+      if (f.down || !f.prey) continue; const v = this.v.set(f.x, 2.15, f.z).project(camera); let x = (v.x + 1) * W / 2, y = (1 - v.y) * H / 2; const off = x < 0 || x > W; if (off && f.hp >= f.max) continue; x = Math.max(off ? 70 : 0, Math.min(W - (off ? 70 : 0), x)); y = Math.max(120, y);
+      const t = this.pool[n] ??= (() => { const e = el('tag', '<div class="life"><i></i></div><div class="bub">!</div>'); $('tags').append(e); return { e, life: e.firstChild, fill: e.firstChild.firstChild, bub: e.lastChild }; })(); n++;
+      t.e.hidden = false; t.e.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; t.e.classList.toggle('edge', off); t.fill.style.width = Math.max(0, f.hp / f.max) * 100 + '%'; t.life.classList.toggle('low', f.hp <= f.max / 2); t.bub.hidden = !off;
     }
     for (let i = n; i < this.pool.length; i++) this.pool[i].e.hidden = true;
     $('onward').classList.toggle('on', !!g.guide && !g.guide.hit && g.phase === 'story' && this.v.set(g.guide.x, 0, g.guide.z).project(camera).x > 0.55);

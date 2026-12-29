@@ -18,14 +18,13 @@ function* streets() {
     this.tell('Constance Worry', 'Fetch them, and walk them to your Order\'s hall at the end of this street. It has the thickest walls in town.', watch); yield* this.talk();
   }
   this.gate = 46; yield* this.reach(6); this.leave(watch, -1);
-  const says = [['Mind the step!', 'Is it safe? It does not LOOK safe.', 'I brought the good spoons.'], ['Finally! We ate the last candle.', 'Are you the ratcatchers?', 'Please walk between me and them.']];
   for (const [i, h] of L.homes.entries()) {
     g.hud.banner(i ? 'One more house' : 'Fetch the families', i ? 'Bring everyone with you' : 'Stand by a door with a red cross'); let knock = 0, next = i ? 0 : 3; const holes = [this.behind(h.x - 5), this.behind(h.x + 4.6)];
     while (knock < 1) {
       const at = upright(g).some((p) => Math.hypot(p.x - h.x, p.z - h.z) < 2.3); knock = Math.max(0, knock + (at ? this.dt / 1.6 : -this.dt)); if (at && Math.random() < this.dt * 4) g.sound.play('step', { vol: 0.5, rate: 2, x: h.x }); g.guide = { x: h.x, z: h.z, hold: true };
       this.goal(i ? 'Knock on the next red door' : 'Knock on the red door', at ? 'Knocking' : this.party.length ? `${alive(this)} people with you` : 'Stand next to it', at ? knock : null); next -= this.dt; if (next < 0) { next = 9; this.rats(4, ['rat', 'baby', 'rat'], (n) => (n % 2 ? this.edge() : pick(holes))); } yield;
     }
-    h.opening = true; g.sound.play('claw', { x: h.x }); for (let n = 0; n < 3; n++) { const f = this.person(null, h.x + (n - 1) * 0.4, -10.4 - n * 0.5, { ghost: true }); g.send(f, [{ x: h.x, z: -7 }], 4); f.onArrive = () => { f.ghost = false; this.recruit(f); }; if (n < 2) g.bark(f, says[i][n]); }
+    h.opening = true; g.sound.play('claw', { x: h.x }); for (let n = 0; n < 3; n++) { const f = this.person(null, h.x + (n - 1) * 0.4, -10.4 - n * 0.5, { ghost: true }); g.send(f, [{ x: h.x, z: -7 }], 4); f.onArrive = () => { f.ghost = false; this.recruit(f); }; }
     g.guide = null; this.rats(7 + i * 2, ['rat', 'baby', i ? 'spikey' : 'rat', 'rat'], (n) => (n % 3 ? this.edge() : pick(holes))); while (this.queue.length || g.rats.length) { this.goal('Protect the families', `${alive(this)} people with you`); yield; }
   }
   this.goal('Bring them along the street', `${alive(this)} people with you`); this.gate = 60; yield* this.reach(46);
@@ -34,7 +33,6 @@ function* streets() {
 // Three open drains. Rats keep coming until a knight stands on each lid long enough to shut it.
 function* drains() {
   const g = this.game, L = this.level; this.gate = 86; this.calm = false;
-  if (this.once('drains', () => this.tell('A voice from a drain', 'Squeak.'))) yield* this.wait(0.5);
   g.hud.banner('Shut the drains', 'Stand on a drain to push the lid across'); g.drop('bow', 52, 2, true); for (const [x, z] of [[58, 5.5], [70, 5], [48, 4.6]]) g.putKeg(x, z); let next = 1.5; const open = () => L.grates.filter((d) => d.shut < 1);
   while (open().length) {
     const left = open(); let bar = 0; for (const d of left) { const n = upright(g).filter((p) => Math.hypot(p.x - d.x, p.z - d.z) < 1.5).length; d.shake = n > 0; d.shut = Math.min(1, Math.max(0, d.shut + (n ? this.dt * Math.min(n, 2) / 7 : -this.dt * 0.05))); bar = Math.max(bar, d.shut); if (d.shut >= 1) { d.shake = false; g.sound.boom(); g.shake = 0.4; g.hud.toast(pick(['Clang. Stay down there.', 'One less hole in the world.', 'Something down there is very cross.']), '#8fd68a'); } }
@@ -42,7 +40,7 @@ function* drains() {
     if (next < 0 && open().length) { next = 5; const most = 10 + g.players.length * 5; if (g.rats.length < most) this.rats(1.4 * left.length + 1, ['rat', 'baby', 'rat', 'spikey'], () => { const d = pick(left); return this.hole(d.x, d.z); }); } yield;
   }
   g.guide = null; this.goal('Finish them off', `${alive(this)} people with you`); yield* this.clear();
-  if (this.once('crates', () => { this.tell('Someone behind you', 'Look, by the wall. More of those crates, with the red seal. Isn\'t that the badge on your shields?', this.party.find((f) => !f.down)); this.tell('Someone behind you', 'These ones are empty. They were opened from the inside.', this.party.find((f) => !f.down)); })) { this.gate = 90; g.guide = { x: 82, z: 3 }; yield* this.talk(); }
+  if (this.once('crates', () => g.hud.banner('More crates', 'The same red seal as your shields. Opened from the inside.'))) { this.gate = 90; g.guide = { x: 82, z: 3 }; yield* this.wait(3.5); }
   this.goal('Carry on down the street', `${alive(this)} people with you`); this.gate = 100; yield* this.reach(86);
 }
 
@@ -62,7 +60,7 @@ function* cheese() {
     if (next < 0) { next = 7.5; const n = g.rats.length; if (n < 12 + g.players.length * 5) { this.rats(5, ['rat', 'baby', 'rat', 'spikey'], (i) => (i % 3 ? this.edge() : this.behind(cart.x + rand(-6, 6)))); for (const o of this.queue) o.after = Math.random() < 0.4 ? cart : null; } } yield;
   }
   g.guide = null; this.tell('Gord Zola', 'Fire in the hole! Goodbye, my darlings!', gord); this.goal('Get back from the cart!'); g.ring(cart.x, cart.z, 6.5, 3.2, 0xff7a18); yield* this.wait(3.2);
-  g.boom({ x: cart.x, z: cart.z, mesh: new THREE.Group() }); for (let i = 0; i < 26; i++) g.drop('cheese', cart.x + rand(-9, 5), rand(-6, 6)); L.set({ homes: true, shut: true, blown: true }); g.hud.banner('Cheese for everyone', 'The road is open'); for (const f of g.folk) if (!f.tough && Math.random() < 0.6) g.bark(f, pick(['It is raining cheddar!', 'I got some in my ear!', 'Best day of my life!'])); this.gate = BLOCK + 14;
+  g.boom({ x: cart.x, z: cart.z, mesh: new THREE.Group() }); for (let i = 0; i < 26; i++) g.drop('cheese', cart.x + rand(-9, 5), rand(-6, 6)); L.set({ homes: true, shut: true, blown: true }); g.hud.banner('Cheese for everyone', 'The road is open'); this.gate = BLOCK + 14;
   this.goal('Finish them off'); yield* this.clear(); g.save(gord); this.goal('Go on to the hall', `${alive(this)} people with you`); this.leave(gord); yield* this.reach(BLOCK + 6);
 }
 
