@@ -50,7 +50,24 @@ function begin(again = false) {
 }
 function leaveStory() { if (game.story) { game.story.end(); game.story = null; } if (world.name !== 'square') { toSquare(); cam.x = cam.z = 0; } }
 function toLobby() { game.clearField(); game.phase = 'idle'; leaveStory(); game.wave = 0; for (const p of game.players) { game.freshen(p); Object.assign(p, game.spot(p.i)); } go('lobby'); }
-function join(d) { if (!d || game.players.length >= 4 || game.players.some((p) => p.input === d)) return false; const p = game.addPlayer(d); if (!p) return false; sound.ding(); if (mode === 'lobby') hud.lobby(game.players); else hud.toast(`${p.info.name} joins the slaughter`, p.info.css); return true; }
+function join(d) { if (!d || game.players.length >= 4 || game.players.some((p) => p.input === d)) return false; const want = d.kind === 'bot' ? NaN : parseInt(localStorage['ratKnight_' + d.id]), p = game.addPlayer(d, want); if (!p) return false; sound.ding(); if (mode === 'lobby') hud.lobby(game.players); else hud.toast(`${p.info.name} joins the slaughter`, p.info.css); return true; }
+// Everyone picks their own knight. If only one keyboard player has joined, either set of keys will do.
+function pickKnights(sides) {
+  for (const [d, step] of sides) {
+    const of = (q) => game.players.find((p) => p.input === q), p = of(d) || (d.kind === 'keys' && of(input.keyboards[1 - d.n])); if (!p) continue;
+    const other = game.choose(p, step); for (const q of [p, other]) if (q && q.input.kind !== 'bot') localStorage['ratKnight_' + q.input.id] = q.i;
+    sound.play('miss'); if (other && other.input.kind !== 'bot') hud.toast(`${p.info.name} and ${other.info.name} traded places`); if (mode === 'lobby') { for (const q of [p, other]) if (q) q.x = (q.i - 1.5) * 2; hud.lobby(game.players); }
+  }
+}
+// In the lobby, the knights nobody has picked wait in the dark.
+const spare = [];
+function spares(dt) {
+  for (let i = 0; i < 4; i++) {
+    const want = mode === 'lobby' && !game.players.some((p) => p.i === i); if (!want && !spare[i]) continue;
+    const k = spare[i] ??= (() => { const s = new knights.Knight(i, scene); s.root.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) m.color?.multiplyScalar(0.16); }); s.root.position.set((i - 1.5) * 2, 0, 3.6); return s; })();
+    k.root.visible = want; if (want) { k.play('Sword_Idle'); k.update(dt); }
+  }
+}
 function endVideo() { if (mode !== 'video') return; video.pause(); go('lobby'); }
 game.onOver = () => { overT = 0; };
 video.addEventListener('ended', endVideo);
@@ -68,23 +85,23 @@ function updateCamera(dt, t) {
 
 function frame(dt, t) {
   const pads = [...navigator.getGamepads()].filter(Boolean), tapped = input.phoneStart(), start = input.hit('Enter') || pads.some((g) => g.buttons[9]?.pressed), startEdge = (start && !frame.held) || tapped; frame.held = pads.some((g) => g.buttons[9]?.pressed);
-  const wants = input.joiners(), pushing = wants.some((d) => d.kind !== 'phone'), any = input.anyPress || tapped || (pushing && !frame.any); frame.any = pushing;
+  const menu = input.menu(), wants = input.joiners(), pushing = wants.some((d) => d.kind !== 'phone'), any = input.anyPress || tapped || (pushing && !frame.any); frame.any = pushing;
   if (input.anyPress) sound.unlock();
   if (input.hit('KeyM')) hud.toast(sound.toggle() ? 'Sound off' : 'Sound on');
   if (mode === 'title' && any) { if (hasTeaser) { go('video'); video.currentTime = 0; video.play().catch(endVideo); } else go('lobby'); }
   else if (mode === 'video' && any) endVideo();
   else if (mode === 'lobby') {
-    const turn = input.choose() + input.phonePick(); if (turn) setKind(KINDS[(KINDS.indexOf(kind) + turn + KINDS.length) % KINDS.length]);
+    pickKnights(menu.sides); const turn = menu.mode + input.phonePick(); if (turn) setKind(KINDS[(KINDS.indexOf(kind) + turn + KINDS.length) % KINDS.length]);
     if (startEdge && game.players.length) begin(); else for (const d of wants) join(d);
-    if (input.hit('KeyB') && mode === 'lobby') join(new Bot(bots++)); if (input.hit('Backspace') && game.players.length) { game.removePlayer(game.players.at(-1)); hud.lobby(game.players); }
+    if (input.hit('KeyB') && mode === 'lobby') join(new Bot(bots++)); if (input.hit('Backspace') && game.players.length) { game.removePlayer(game.players.reduce((a, b) => (b.n > a.n ? b : a))); hud.lobby(game.players); }
     for (const p of [...game.players]) if (p.input.kind === 'phone' && p.input.silent && performance.now() - p.input.heard > 8000) { game.removePlayer(p); hud.lobby(game.players); }
   } else if (mode === 'play') {
     if (game.phase === 'over' || game.phase === 'won') { overT += dt; if (overT > 2.2) { hud.over(game); go('over'); overT = 0; } }
-    else { if (input.hit('Escape') || input.hit('KeyP') || (startEdge && !input.hit('Enter'))) { paused = !paused; $('pause').hidden = !paused; } if (!paused) for (const d of wants) join(d); if (paused && input.hit('KeyQ')) { paused = false; $('pause').hidden = true; toLobby(); } }
+    else { if (input.hit('Escape') || input.hit('KeyP') || (startEdge && !input.hit('Enter'))) { paused = !paused; $('pause').hidden = !paused; } for (const d of wants) if (!paused || d.kind !== 'keys') join(d); if (paused) pickKnights(menu.sides); if (paused && input.hit('KeyQ')) { paused = false; $('pause').hidden = true; toLobby(); } }
   } else if (mode === 'over') { overT += dt; if (overT > 1 && startEdge) { const next = game.phase === 'won' && KINDS[KINDS.indexOf(kind) + 1]; if (next && next !== 'horde') setKind(next); begin(game.phase === 'over'); } else if (overT > 1 && input.hit('Escape')) { gore.reset(); toLobby(); } }
   if (!paused) {
-    if (mode === 'play' || mode === 'over') game.update(dt);
-    else { game.time = t; for (const p of game.players) { p.x = damp(p.x, (p.i - 1.5) * 2, 6, dt); p.z = 3.6; p.yaw = 0; p.inv = 0; p.vx = p.vz = 0; p.knight.play(Math.floor(t / 4 + p.i) % 5 === 0 ? 'Dance_Loop' : 'Sword_Idle', { fade: 0.3 }); game.poseKnight(p, dt); } gore.update(dt); game.draw(); }
+    if (mode === 'play' || mode === 'over') { if (spare.some((k) => k?.root.visible)) spares(0); game.update(dt); }
+    else { game.time = t; for (const p of game.players) { p.x = damp(p.x, (p.i - 1.5) * 2, 6, dt); p.z = 3.6; p.yaw = 0; p.inv = 0; p.vx = p.vz = 0; p.knight.play(Math.floor(t / 4 + p.i) % 5 === 0 ? 'Dance_Loop' : 'Sword_Idle', { fade: 0.3 }); game.poseKnight(p, dt); } spares(dt); gore.update(dt); game.draw(); }
     world.update(dt, game, cam.x, cam.z);
   }
   document.body.toggleAttribute('data-scene', mode === 'play' && !!game.story?.focus); phones.update(game, mode, paused, kindName(kind));

@@ -47,11 +47,11 @@ class Keyboard {
 
 // Presses arrive as running counts, so a tap that starts and ends between two frames is never lost.
 export class PhonePad {
-  constructor(id, send) { this.kind = 'phone'; this.id = 'phone' + id; this.label = 'Phone'; this.patience = 25; this.send = send; this.open = true; this.heard = performance.now(); this.s = { x: 0, y: 0, a: 0, h: 0, an: 0, hn: 0, dn: 0, sn: 0, mn: 0 }; this.seen = null; this.starts = 0; this.picks = 0; this.last = ''; }
+  constructor(id, send) { this.kind = 'phone'; this.id = 'phone' + id; this.label = 'Phone'; this.patience = 25; this.send = send; this.open = true; this.heard = performance.now(); this.s = { x: 0, y: 0, a: 0, h: 0, an: 0, hn: 0, dn: 0, sn: 0, mn: 0, cn: 0 }; this.seen = null; this.starts = 0; this.picks = 0; this.steps = 0; this.last = ''; }
   receive(m) {
     const n = (v) => (Number.isFinite(v) ? v : 0); this.heard = performance.now();
-    const s = { x: n(m.x), y: n(m.y), a: m.a ? 1 : 0, h: m.h ? 1 : 0, an: n(m.an), hn: n(m.hn), dn: n(m.dn), sn: n(m.sn), mn: n(m.mn) }, l = Math.hypot(s.x, s.y); if (l > 1) { s.x /= l; s.y /= l; }
-    if (!this.seen) this.seen = { ...s }; if (s.sn !== this.seen.sn) { this.starts++; this.seen.sn = s.sn; } if (s.mn !== this.seen.mn) { this.picks++; this.seen.mn = s.mn; } this.s = s;
+    const s = { x: n(m.x), y: n(m.y), a: m.a ? 1 : 0, h: m.h ? 1 : 0, an: n(m.an), hn: n(m.hn), dn: n(m.dn), sn: n(m.sn), mn: n(m.mn), cn: n(m.cn) }, l = Math.hypot(s.x, s.y); if (l > 1) { s.x /= l; s.y /= l; }
+    if (!this.seen) this.seen = { ...s }; if (s.sn !== this.seen.sn) { this.starts++; this.seen.sn = s.sn; } if (s.mn !== this.seen.mn) { this.picks++; this.seen.mn = s.mn; } if (s.cn !== this.seen.cn) { this.steps += Math.sign(s.cn - this.seen.cn); this.seen.cn = s.cn; } this.s = s;
   }
   // A page that reloads starts counting from zero again.
   rejoin() { this.open = true; this.heard = performance.now(); this.seen = null; this.last = ''; this.s = { ...this.s, x: 0, y: 0, a: 0, h: 0 }; }
@@ -128,10 +128,15 @@ export class Input {
     return out;
   }
   phoneStart() { let hit = false; for (const p of this.phones.values()) { if (p.starts) hit = true; p.starts = 0; } return hit; }
-  // Left or right in the lobby, from anyone: -1, 0 or 1.
-  choose() {
-    let d = (pressed.has('ArrowRight') || pressed.has('KeyD') ? 1 : 0) - (pressed.has('ArrowLeft') || pressed.has('KeyA') ? 1 : 0), push = 0; for (const g of navigator.getGamepads()) if (g) push ||= g.axes[0] > 0.6 || g.buttons[15]?.pressed ? 1 : g.axes[0] < -0.6 || g.buttons[14]?.pressed ? -1 : 0;
-    if (push && !this.pushed) d = push; this.pushed = push; return d;
+  // Menu moves made on this frame. sides: [device, -1 or 1] for each player choosing a knight. mode: -1, 0 or 1.
+  menu() {
+    const on = (c) => (pressed.has(c) ? 1 : 0), sides = []; let mode = Math.sign(on('ArrowDown') + on('KeyS') - on('ArrowUp') - on('KeyW'));
+    for (const [k, l, r] of [[0, 'KeyA', 'KeyD'], [1, 'ArrowLeft', 'ArrowRight']]) { const d = on(r) - on(l); if (d) sides.push([this.keyboards[k], d]); }
+    // A stick counts once each time it is pushed over.
+    const flick = (dev, x, y) => { const h = Math.abs(x) > 0.6 && Math.abs(x) > Math.abs(y) ? Math.sign(x) : 0, v = !h && Math.abs(y) > 0.6 ? Math.sign(y) : 0; if (h && !dev.flickH) sides.push([dev, h]); if (v && !dev.flickV) mode = v; dev.flickH = h; dev.flickV = v; };
+    for (const g of navigator.getGamepads()) { const dev = g && this.pads.get(g.index); if (dev) flick(dev, (g.axes[0] || 0) + (g.buttons[15]?.pressed ? 1 : 0) - (g.buttons[14]?.pressed ? 1 : 0), (g.axes[1] || 0) + (g.buttons[13]?.pressed ? 1 : 0) - (g.buttons[12]?.pressed ? 1 : 0)); }
+    for (const p of this.phones.values()) { if (p.steps) sides.push([p, Math.sign(p.steps)]); p.steps = 0; }
+    return { sides, mode };
   }
   phonePick() { let n = 0; for (const p of this.phones.values()) { n += p.picks; p.picks = 0; } return n; }
   endFrame() { pressed.clear(); this.anyPress = false; }

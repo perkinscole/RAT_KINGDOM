@@ -1,3 +1,5 @@
+import { ROSTER } from './knight.js';
+
 const $ = (id) => document.getElementById(id);
 const el = (cls, html = '') => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; return d; };
 const HEART = 'M12 21C5 15 2 11.5 2 7.6 2 4.5 4.4 2.5 7 2.5c2 0 3.9 1.1 5 3 1.1-1.9 3-3 5-3 2.6 0 5 2 5 5.1 0 3.9-3 7.4-10 13.400z';
@@ -46,8 +48,8 @@ export class Hud {
   screen(name) { document.body.dataset.screen = name; }
   lobby(players) {
     $('slots').innerHTML = '';
-    for (let i = 0; i < 4; i++) { const p = players.find((q) => q.i === i); const s = el('slot' + (p ? ' on' : ''), p ? `<b>${p.info.name}</b><span>${p.input.label}</span>` : '<b>Empty boots</b><span>Scan the code or press a button</span>'); if (p) s.style.setProperty('--c', p.info.css); $('slots').append(s); }
-    $('go').textContent = players.length ? 'Press Enter or Start to fight' : 'Scan the code, click, or press any controller button to join';
+    for (let i = 0; i < 4; i++) { const p = players.find((q) => q.i === i); const s = el('slot' + (p ? ' on' : ''), p ? `<b><i>‹</i>${p.info.name}<i>›</i></b><span>${p.input.label}</span>` : `<b>${ROSTER[i].name}</b><span>Free</span>`); if (p) s.style.setProperty('--c', p.info.css); $('slots').append(s); }
+    $('go').textContent = players.length ? 'Left and right change your knight. Enter or Start to fight' : 'Scan the code, click, or press any controller button to join';
   }
   over(g) {
     const won = g.phase === 'won', people = (g.saved ? `${g.saved} ${g.saved === 1 ? 'person' : 'people'} saved` : 'Nobody left to save') + (g.lost ? `, ${g.lost} eaten` : ''); document.body.toggleAttribute('data-won', won); $('overtitle').textContent = won ? g.story?.chapter.wonTitle || 'The road goes on' : 'Eaten'; $('overgo').textContent = won ? ({ outskirts: 'Enter or Start for chapter two', city: 'Enter or Start for chapter three', castle: 'Enter or Start for chapter four' }[g.story.chapter.id] || 'Enter or Start to play it again') : g.story ? 'Enter or Start to try that bit again' : 'Enter or Start to go again'; this.awards(g);

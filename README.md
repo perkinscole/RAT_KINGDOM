@@ -24,7 +24,7 @@ You need [Node.js](https://nodejs.org) 18 or newer. There is nothing else to ins
 | Keyboard + mouse | WASD | Left click or J | Right click or K | Space |
 | Second keyboard player | Arrows | `,` | `.` | `/` |
 
-`Enter` or Start begins. In the lobby, left and right change the mode (phones have a button for it), `B` adds a bot and `Backspace` removes the last player. `Esc` pauses, `M` mutes.
+`Enter` or Start begins. In the lobby, left and right choose your knight, up and down change the mode (phones have buttons for both), `B` adds a bot and `Backspace` removes the last player. `Esc` pauses, and you can change knight there too. `M` mutes.
 
 Stand next to a fallen knight to revive them. Dodge to shake off babies. Hit a red keg, then leave.
 

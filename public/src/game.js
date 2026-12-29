@@ -45,11 +45,19 @@ export class Game {
   }
 
   // ---------- players ----------
-  addPlayer(input) {
-    const i = [0, 1, 2, 3].find((n) => !this.players.some((p) => p.i === n)); if (i === undefined) return null;
+  addPlayer(input, want) {
+    const i = [want, 0, 1, 2, 3].find((n) => n >= 0 && n < 4 && !this.players.some((p) => p.i === n)); if (i === undefined) return null;
     const knight = new Knight(i, this.scene), ring = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color: knight.info.css, transparent: true, opacity: 0.75, depthWrite: false })); ring.position.y = 0.03; ring.renderOrder = 2; this.scene.add(ring);
-    const p = { i, input, knight, ring, info: knight.info, ...this.spot(i), vx: 0, vz: 0, yaw: 0, kbx: 0, kbz: 0, stats: { saved: 0, kills: 0, hurt: 0, revives: 0, downs: 0, cheese: 0, latched: 0 } };
+    const p = { i, n: this.joined = (this.joined || 0) + 1, input, knight, ring, info: knight.info, ...this.spot(i), vx: 0, vz: 0, yaw: 0, kbx: 0, kbz: 0, stats: { saved: 0, kills: 0, hurt: 0, revives: 0, downs: 0, cheese: 0, latched: 0 } };
     this.freshen(p); this.players.push(p); this.players.sort((a, b) => a.i - b.i); this.hud.roster(this.players); return p;
+  }
+  // The next knight along that no person is using. Bots give theirs up. If people hold all four, two of them trade.
+  choose(p, step) {
+    const by = (n) => this.players.find((q) => q.i === n), ring = [1, 2, 3].map((k) => (((p.i + step * k) % 4) + 4) % 4), i = ring.find((n) => !by(n) || by(n).input.kind === 'bot') ?? ring[0], other = by(i), was = p.i;
+    this.become(p, i); if (other) this.become(other, was); this.players.sort((a, b) => a.i - b.i); this.hud.roster(this.players); return other;
+  }
+  become(p, i) {
+    const old = p.knight, k = p.knight = new Knight(i, this.scene); p.i = i; p.info = k.info; p.ring.material.color.set(k.info.css); k.blood.value = old.blood.value; old.remove(); if (p.down) k.play('Death01', { once: true, fade: 0 }); this.poseKnight(p, 0);
   }
   // Where knight i stands: in line at the start, or beside a friend if the fight is on.
   spot(i) { const q = this.phase !== 'idle' && this.players.find((p) => !p.dead); if (q) return { x: q.x + rand(-1, 1), z: q.z + rand(0.5, 1) }; const s = this.level.start; return { x: s.x + (i - 1.5) * 2, z: s.z }; }
