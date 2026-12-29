@@ -1,6 +1,8 @@
 // Story level two: the high street, at night, from the gate to the hall of the Order.
 import * as THREE from 'three';
-import { Kit, house, barrel, crate, brazier, cobbles } from './world.js';
+import { moonface } from './look.js';
+import { Kit, house, barrel, crate, brazier } from './world.js';
+import { ground, surface, shining } from './surface.js';
 import { seal } from './outskirts.js';
 import { scurry } from './critters.js';
 import { seeded, rand, clamp } from './util.js';
@@ -17,9 +19,9 @@ export class City {
       obstacles: [], alleys: [], sewers: [], kegs: [], fires: [], breakables: [], cats: [],
       sky: { back: 0x141a26, near: 36, far: 120, top: 0x9fb2dc, low: 0x3a3430, fill: 1.6, sun: 0xb9ccff, power: 2.3 },
     });
-    const [map, bump] = cobbles(), gm = new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 2.2, roughness: 0.88 }); gore.ground.apply(gm);
+    const gm = ground('cobble', 110, { deep: 0.62, color: 0xc4bfb8 }); gore.ground.apply(gm);
     const geo = new THREE.PlaneGeometry(EAST - WEST + 80, 74).rotateX(-Math.PI / 2).translate((WEST + EAST) / 2, 0, -25), p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 110, p.getZ(i) / 110);
-    const ground = new THREE.Mesh(geo, gm); ground.receiveShadow = true; scene.add(ground);
+    const floor = new THREE.Mesh(geo, gm); floor.receiveShadow = true; scene.add(floor);
 
     const parts = Array.from({ length: 6 }, () => ({ k: new Kit(), glow: new Kit() })), near = (x) => parts[clamp(Math.floor((x - WEST) / 34), 0, 5)];
     const put = (x, z, ry, fn) => { const { k, glow } = near(x); k.at(x, 0, z, ry, () => glow.at(x, 0, z, ry, () => fn(k, glow))); }, solid = (x, z, r) => { const o = { x, z, r }; this.obstacles.push(o); return o; };
@@ -37,7 +39,7 @@ export class City {
     put(83.4, 5.8, 0.4, (k) => { crate(k, 0, 0, 0, 1.2, 0.1); crate(k, 1.4, 0, 0.3, 1.1, -0.2); k.box(1.1, 0.1, 1.1, '#6b4a2a', -1.2, 0.3, 0.4, 0.5, 0.4, 0.2); seal(k, 0, 0.65, 0.64, 1.2); seal(k, 1.4, 0.6, 0.9, 1.1); for (let i = 0; i < 16; i++) k.box(0.5 + R() * 0.5, 0.03, 0.05, '#b79a4c', (R() - 0.5) * 4, 0.03, 0.9 + R(), 0, R() * 3, 0); }); solid(83.8, 5.8, 1.4);
 
     // Drains: a dark hole, and a lid that slides over it.
-    const std = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 }), lit = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+    const std = surface(), lit = shining();
     const drain = (s) => { near(s.x).k.cyl(1.15, 1.25, 0.07, 14, '#4a4844', s.x, 0.035, s.z); near(s.x).k.cyl(0.95, 0.95, 0.04, 14, '#020203', s.x, 0.06, s.z); const lk = new Kit(); lk.cyl(0.98, 0.98, 0.09, 14, '#33353a', 0, 0, 0); for (let i = -2; i <= 2; i++) lk.box(0.1, 0.05, 1.7 - Math.abs(i) * 0.35, '#1c1d20', i * 0.34, 0.06, 0); const lid = lk.mesh(std); scene.add(lid); return { ...s, lid, shut: 0 }; };
     this.grates = GRATES.map(drain); this.plaza = PLAZA.map(drain);
     // Doors with families behind them.
@@ -63,7 +65,7 @@ export class City {
     this.fires.push(this.blaze = { x: BLOCK, y: 0.6, z: -4, s: 1.6, off: true }, this.blaze2 = { x: BLOCK, y: 0.5, z: 5.5, s: 1.3, off: true });
 
     for (const q of parts) { if (q.k.list.length) scene.add(q.k.mesh(std)); if (q.glow.list.length) { const m = q.glow.mesh(lit); m.castShadow = m.receiveShadow = false; scene.add(m); } }
-    const moon = new THREE.Mesh(new THREE.CircleGeometry(5, 32), new THREE.MeshBasicMaterial({ color: 0xe8e6d2, fog: false })); this.moon = moon; moon.position.set(0, 34, -80); scene.add(moon);
+    const moon = new THREE.Mesh(new THREE.CircleGeometry(5, 32), moonface(0xe8e6d2)); this.moon = moon; moon.position.set(0, 34, -80); scene.add(moon);
     for (const [x, z, c] of [[5, 5, '#2a2622'], [22, 6, '#a3622a'], [38, -6, '#8d8a84'], [70, 6, '#2a2622'], [97, -6.5, '#d8cdb2'], [113, 6, '#a3622a']]) { const k = new Kit(); k.add(new THREE.IcosahedronGeometry(0.17, 1).scale(0.8, 0.85, 1.7), c, 0, 0.26, 0); k.add(new THREE.IcosahedronGeometry(0.12, 1), c, 0, 0.42, 0.3); for (const s of [-1, 1]) { k.add(new THREE.ConeGeometry(0.045, 0.1, 4), c, s * 0.06, 0.55, 0.3); for (const f of [-1, 1]) k.box(0.05, 0.2, 0.05, c, s * 0.08, 0.1, f * 0.16); } k.cyl(0.02, 0.03, 0.42, 5, c, 0, 0.48, -0.32, -0.5); const mesh = k.mesh(std); scene.add(mesh); this.cats.push({ x, z, home: [x, z], mesh, yaw: 0, t: 1, vx: 0, vz: 0, peck: 0.15 }); }
     this.set();
   }

@@ -1,13 +1,16 @@
 // Story level three: the castle. A moat and drawbridge, a courtyard, a great hall in the dark, and the throne room.
 import * as THREE from 'three';
-import { Kit, barrel, crate, brazier, cobbles } from './world.js';
+import { statue } from './folk.js';
+import { moonface } from './look.js';
+import { Kit, barrel, crate, brazier } from './world.js';
+import { KIND, ground, surface, water, shining, carpet } from './surface.js';
 import { seal } from './outskirts.js';
 import { seeded, rand, clamp, damp } from './util.js';
 
 const WEST = -18, EAST = 184, MOAT = { x0: 20, x1: 30 }, ROPES = [{ x: 16.4, z: -5 }, { x: 16.4, z: 5 }], CAGES = [{ x: 46, z: -3.8 }, { x: 57, z: 4 }, { x: 68, z: -3.8 }], KITCHEN = { x: 74, z: -9 };
 const HALL = [80, 124], BOWLS = [{ x: 85, z: -5.6 }, { x: 94, z: 5 }, { x: 102, z: -5.4 }, { x: 110.5, z: 5 }, { x: 118.5, z: -5.4 }], NESTS = [{ x: 140, z: 4.4 }, { x: 157.5, z: 4.8 }, { x: 143, z: -4.8 }, { x: 160, z: -4.6 }], THRONE = { x: 151, z: -7.6 }, STUDY = { x: 168, z: -13.4 };
 export const KEEP = { MOAT, ROPES, CAGES, KITCHEN, HALL, BOWLS, NESTS, THRONE, STUDY };
-const std = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 }), lit = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), slime = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, emissive: 0x3a2a08 });
+const std = surface(), lit = shining(), slime = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.18, emissive: 0x3a2a08 });
 const STONE = '#5b5960', DARK = '#403e46', ROOF = '#27222b';
 
 export class Keep {
@@ -19,10 +22,10 @@ export class Keep {
       sky: { back: 0x15131f, near: 36, far: 115, top: 0x9c9fd0, low: 0x332c34, fill: 1.55, sun: 0xb4bcff, power: 2.2 }, dark: 0, shade: 1,
     });
     // Ground on both banks, with blood on all of it.
-    const [map, bump] = cobbles(), gm = new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 2.2, roughness: 0.88 }), rug = new THREE.MeshStandardMaterial({ color: 0x6b1018, roughness: 0.95 }), gold = new THREE.MeshStandardMaterial({ color: 0x8a6420, roughness: 0.9 }); for (const m of [gm, rug, gold]) gore.ground.apply(m);
+    const gm = ground('cobble'), fm = ground('flags'), rug = carpet(0x7a141c), gold = new THREE.MeshStandardMaterial({ color: 0x8a6420, roughness: 0.9 }); for (const m of [gm, fm, rug, gold]) gore.ground.apply(m);
     const floor = (x0, x1, z0, z1, y, m) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, y, (z0 + z1) / 2), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 110, p.getZ(i) / 110); const o = new THREE.Mesh(g, m); o.receiveShadow = true; scene.add(o); };
-    floor(WEST - 40, MOAT.x0, -62, 14, 0, gm); floor(MOAT.x1, EAST + 40, -62, 14, 0, gm); for (const [a, b] of [[82, 122], [126, 180]]) { floor(a, b, -1.9, 1.9, 0.012, gold); floor(a, b, -1.6, 1.6, 0.02, rug); } floor(THRONE.x - 1.6, THRONE.x + 1.6, -6, -1.5, 0.02, rug);
-    this.water = new THREE.Mesh(new THREE.PlaneGeometry(10, 76, 6, 60).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x1d2b26, roughness: 0.1, metalness: 0.25, flatShading: true })); this.water.position.set(25, -0.5, -24); scene.add(this.water);
+    floor(WEST - 40, MOAT.x0, -62, 14, 0, gm); floor(MOAT.x1, EAST + 40, -62, 14, 0, fm); for (const [a, b] of [[82, 122], [126, 180]]) { floor(a, b, -1.9, 1.9, 0.012, gold); floor(a, b, -1.6, 1.6, 0.02, rug); } floor(THRONE.x - 1.6, THRONE.x + 1.6, -6, -1.5, 0.02, rug);
+    this.water = new THREE.Mesh(new THREE.PlaneGeometry(10, 76, 6, 60).rotateX(-Math.PI / 2), water(0x16211c, { deep: 1.2 })); this.water.position.set(25, -0.5, -24); scene.add(this.water);
 
     const parts = Array.from({ length: 6 }, () => ({ k: new Kit(), glow: new Kit() })), near = (x) => parts[clamp(Math.floor((x - WEST) / 34), 0, 5)];
     const put = (x, z, ry, fn) => { const { k, glow } = near(x); k.at(x, 0, z, ry, () => glow.at(x, 0, z, ry, () => fn(k, glow))); }, solid = (x, z, r) => { const o = { x, z, r }; this.obstacles.push(o); return o; };
@@ -64,9 +67,9 @@ export class Keep {
     });
 
     // --- the great hall ---
-    wall(81, 123, -9.9, 7, false); const window_ = (x) => put(x, -9.25, 0, (k, glow) => { k.box(1.7, 4, 0.12, DARK, 0, 4.2, 0); glow.box(1.2, 3.3, 0.06, '#3b4a86', 0, 4.1, 0.07); k.box(0.1, 3.3, 0.1, DARK, 0, 4.1, 0.1); for (const y of [3.2, 4.4]) k.box(1.2, 0.1, 0.1, DARK, 0, y, 0.1); });
+    wall(81, 123, -9.9, 7, false); const window_ = (x) => put(x, -9.25, 0, (k, glow) => { k.box(1.7, 4, 0.12, DARK, 0, 4.2, 0); glow.box(1.2, 3.3, 0.06, '#1c2338', 0, 4.1, 0.07); k.box(0.1, 3.3, 0.1, DARK, 0, 4.1, 0.1); for (const y of [3.2, 4.4]) k.box(1.2, 0.1, 0.1, DARK, 0, y, 0.1); });
     for (const x of [90, 98, 106.5, 114.5, 131, 139.5]) window_(x); for (const x of [94, 110.5, 135.2, 144.6, 157.5, 176]) put(x, -9.2, 0, (k) => { k.box(1.8, 4.6, 0.06, '#7a0d14', 0, 4, 0); k.box(1.8, 0.2, 0.1, '#a07a2c', 0, 6.3, 0); k.box(0.7, 1, 0.05, '#c99a36', 0, 4.4, 0.04); k.add(new THREE.ConeGeometry(0.35, 0.4, 3), '#c99a36', 0, 5.1, 0.05); });
-    for (const x of [87.6, 96, 104.4, 113, 121]) put(x, -8.7, 0, (k) => { k.box(0.6, 0.3, 0.6, DARK, 0, 0.15, 0); const s = '#7d828c'; for (const q of [-1, 1]) { k.cyl(0.09, 0.11, 0.8, 6, s, q * 0.13, 0.7, 0); k.cyl(0.08, 0.09, 0.7, 6, s, q * 0.34, 1.35, 0.05, 0.2); } k.cyl(0.26, 0.18, 0.7, 8, s, 0, 1.4, 0); k.cyl(0.13, 0.15, 0.32, 8, s, 0, 1.95, 0); k.box(0.2, 0.04, 0.05, '#0a0a0c', 0, 1.98, 0.14); k.cyl(0.03, 0.03, 2.4, 5, '#4a3522', 0.42, 1.4, 0.2); });
+    let suit; for (const x of [87.6, 96, 104.4, 113, 121]) put(x, -8.7, 0, (k) => { k.box(0.6, 0.3, 0.6, DARK, 0, 0.15, 0); suit ??= statue('mal', 'Idle_Loop', 0.5, true); suit.userData = { kind: KIND.iron }; k.add(suit, '#8f949e', 0, 0.3, 0, 0, (R() - 0.5) * 0.3); k.cyl(0.02, 0.022, 2.7, 10, '#4a3522', 0.4, 1.65, 0.25); k.add(new THREE.ConeGeometry(0.06, 0.34, 4), '#8f949e', 0.4, 3.15, 0.25); });
     const table = (x, z) => { put(x, z, 0, (k) => { k.box(4.6, 0.14, 1.3, '#4f341f', 0, 0.9, 0); for (const s of [-1, 1]) { k.box(0.2, 0.9, 1, '#38261a', s * 1.9, 0.45, 0); } for (let i = 0; i < 6; i++) { const u = -2 + i * 0.8; k.cyl(0.2, 0.14, 0.05, 9, '#8a8172', u, 1, (i % 2) * 0.5 - 0.25); if (i % 3 === 0) k.add(new THREE.IcosahedronGeometry(0.16, 1).scale(1.4, 0.8, 1), '#8a4a22', u, 1.12, (i % 2) * 0.5 - 0.25); else if (i % 3 === 1) k.cyl(0.08, 0.06, 0.22, 7, '#a07a2c', u, 1.08, 0.2); } }); for (const s of [-1.6, 0, 1.6]) solid(x + s, z, 0.85); };
     table(98, -1.9); table(106.4, 2.6); table(114.4, -1.7);
     for (const [x, z, s] of [[89.5, 6.7, 1.1], [90.8, 7, 1], [121, 6.8, 1.2]]) put(x, z, R(), (k) => { crate(k, 0, 0, 0, s, 0); seal(k, 0, s * 0.55, s * 0.53, 1.1); for (let i = 0; i < 9; i++) k.box(0.5, 0.03, 0.05, '#b79a4c', (R() - 0.5) * 2.4, 0.03, 0.8 + R() * 0.5, 0, R() * 3, 0); });
@@ -96,7 +99,7 @@ export class Keep {
 
     for (const [x, z] of [[-8, -8], [10.5, -8], [35.6, -7.4], [51, -8.2], [64.5, -8.2], [77.5, -8], [128, -8], [146, -8], [156.5, -8], [163.5, -8], [175, -8]]) { scene.add(brazier(x, z)); this.fires.push({ x, z, y: 1.25 }); } this.fires.push(this.candle = { x: STUDY.x - 0.85, y: 1.5, z: STUDY.z - 1.4, s: 0.45, lz: 1.6, off: true });
     for (const q of parts) { if (q.k.list.length) scene.add(q.k.mesh(std)); if (q.glow.list.length) { const m = q.glow.mesh(lit); m.castShadow = m.receiveShadow = false; scene.add(m); } }
-    this.moon = new THREE.Mesh(new THREE.CircleGeometry(6, 32), new THREE.MeshBasicMaterial({ color: 0xd9b6a0, fog: false })); this.moon.position.set(0, 36, -85); scene.add(this.moon); this.t = 0; this.set();
+    this.moon = new THREE.Mesh(new THREE.CircleGeometry(6, 32), moonface(0xd9b6a0)); this.moon.position.set(0, 36, -85); scene.add(this.moon); this.t = 0; this.set();
   }
   // How things stand at the start of a stretch.
   set({ bridge = false, cages = false, hall = false } = {}) {

@@ -69,7 +69,7 @@ class Ground {
   }
   // Adds wet, shiny blood to any flat ground material.
   apply(material) {
-    material.onBeforeCompile = (s) => {
+    const surface = material.onBeforeCompile; material.onBeforeCompile = (s, r) => {
       s.uniforms.bloodTex = this.tex; s.uniforms.bloodArea = this.area; s.uniforms.bloodTexel = this.texel;
       s.vertexShader = 'varying vec3 vWorldB;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvWorldB = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       s.fragmentShader = `uniform sampler2D bloodTex; uniform vec4 bloodArea; uniform vec2 bloodTexel; varying vec3 vWorldB;
@@ -81,6 +81,7 @@ class Ground {
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
           { vec2 ex = vec2(bloodTexel.x, 0.0), ey = vec2(0.0, bloodTexel.y); vec2 gr = vec2(bloodAt(ex) - bloodAt(-ex), bloodAt(ey) - bloodAt(-ey));
             vec3 up = normalize((viewMatrix * vec4(-gr.x * 0.9, 1.0, gr.y * 0.9, 0.0)).xyz); normal = normalize(mix(normal, up, wet * 0.85)); }`);
+      surface?.call(material, s, r);
     };
   }
 }

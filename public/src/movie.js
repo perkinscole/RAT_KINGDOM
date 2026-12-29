@@ -1,14 +1,15 @@
 // The opening movie: the shots of Cole's original teaser, rebuilt in the game's own world and played live.
 // The sound is the teaser's own soundtrack, so everything below is timed to it, in seconds.
 import * as THREE from 'three';
-import { Kit, house, gable, crate, barrel, brazier, cobbles } from './world.js';
+import { Kit, house, gable, crate, barrel, brazier } from './world.js';
+import { ground, surface, water, shining } from './surface.js';
 import { seal } from './outskirts.js';
 import { Folk, CAST } from './folk.js';
 import { Knight, ROSTER } from './knight.js';
 import { seeded, rand, clamp, lerp } from './util.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), smooth = (u) => u * u * (3 - 2 * u), span = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
-const std = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.88 }), lit = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, emissive: 0x2c3340 }), red = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, emissive: 0x2a0c06 }), shine = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.28, metalness: 0.65 });
+const std = surface(), lit = shining(), cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, emissive: 0x2c3340 }), red = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, emissive: 0x2a0c06 }), shine = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.28, metalness: 0.65 });
 
 export const WORDS = [
   [3.4, 'The ships came in the dead of night,'], [6.5, 'their sails ghostly white against the moonlit sea.'], [10.6, 'They had set sail from the farthest places of the Orient,'], [15.4, 'laden with treasures beyond imagination.'], [19.6, 'In our greed, we took no precautions.'], [22.6, 'We welcomed their bounty,'], [25.2, ''],
@@ -81,8 +82,8 @@ export class Movie {
   // Low banks of mist that drift sideways.
   mist(s, n, box, size, color, opacity) { for (let i = 0; i < n; i++) { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.dot, color, transparent: true, opacity, depthWrite: false, fog: false })); o.home = [lerp(box[0], box[1], this.R()), lerp(box[2], box[3], this.R()), lerp(box[4], box[5], this.R())]; o.scale.set(size * (1.6 + this.R()), size * 0.5, 1); o.rate = 0.3 + this.R() * 0.5; s.add(o); s.mist.push(o); } }
   put(s, k, glow, mat = std) { if (k.list.length) s.add(k.mesh(mat)); if (glow?.list.length) { const m = glow.mesh(lit); m.castShadow = m.receiveShadow = false; s.add(m); } }
-  water(s, w, d, x, z, color = 0x1a2834) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d, Math.min(120, w), Math.min(120, d)).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color, roughness: 0.22, metalness: 0.55, flatShading: true })); m.position.set(x, 0, z); m.receiveShadow = true; s.add(m); (s.waters ??= []).push(m); return m; }
-  ground(s, w, d, z, tone = 0xffffff) { const [map, bump] = this.cob ??= cobbles(), gm = new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 2.4, roughness: 0.62, color: tone }); this.gore.ground.apply(gm); const g = new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(0, 0, z), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 110, p.getZ(i) / 110); const o = new THREE.Mesh(g, gm); o.receiveShadow = true; s.add(o); return o; }
+  water(s, w, d, x, z, color = 0x1a2834) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d, Math.min(120, w), Math.min(120, d)).rotateX(-Math.PI / 2), water(color, { deep: 2.2 })); m.position.set(x, 0, z); m.receiveShadow = true; s.add(m); (s.waters ??= []).push(m); return m; }
+  ground(s, w, d, z, tone = 0xffffff) { const gm = ground('cobble', 110, { color: tone }); this.gore.ground.apply(gm); const g = new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(0, 0, z), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 110, p.getZ(i) / 110); const o = new THREE.Mesh(g, gm); o.receiveShadow = true; s.add(o); return o; }
 
   // ---------- sets ----------
   sea(s, R) {

@@ -64,7 +64,10 @@ Included here: Cole's eight knight models in `public/assets/knights`, on the Qua
 | `story.js` | Runs story mode: checkpoints, speech, followers, and the words the chapter scripts are written in |
 | `chapter1.js`, `chapter2.js`, `chapter3.js`, `chapter4.js` | The chapters. Each stretch is a script you can read top to bottom, dialogue included |
 | `outskirts.js`, `city.js`, `keep.js`, `tower.js` | The scenery of each chapter |
-| `body.js`, `knight.js`, `folk.js` | The shared animated body, knight armour, and townspeople's clothes and names |
+| `body.js`, `knight.js` | The shared animated body, and the knights |
+| `folk.js` | Townspeople, story characters and the Piper: sculpted, with faces that blink and talk. The models are `public/assets/people.*`, made by `tools/film/gamefolk.py` and `packfolk.py` (Blender's Python module) |
+| `surface.js` | What things are made of: wood, stone, plaster, slate, iron, wet cobbles, water and carpets. The pictures are painted by `tools/film/textures.py` |
+| `look.js` | Film look: shaded corners, glow, colour grading, sky, moon, flames, sparks and smoke. It drops the finer effects one at a time if the computer falls behind |
 | `world.js` | Lights, building parts, and the town square |
 | `input.js` | Controllers, keyboard, bots |
 | `phones.js` | The QR code, and messages from phones. The other end is `public/phone.js`, and `relay.js` sits between them |

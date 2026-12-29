@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import * as knights from './knight.js';
 import { place } from './lobby.js';
 import { Input, Bot } from './input.js';
-import { loadRats } from './rats.js';
+import { loadRats, setFur } from './rats.js';
 import { loadBodies } from './body.js';
+import { loadPeople } from './folk.js';
+import { loadSurfaces } from './surface.js';
 import { Gore } from './gore.js';
 import { World, Square } from './world.js';
 import { chapter1 } from './chapter1.js';
@@ -16,19 +18,20 @@ import { Sound } from './audio.js';
 import { Game } from './game.js';
 import { Hud } from './hud.js';
 import { Phones } from './phones.js';
+import { Look } from './look.js';
 import { clamp, damp, rand } from './util.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game'), params = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMappingExposure = 1.45; const look = new Look(renderer); look.onLevel = (l) => setFur(l.fur);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(34, 1, 1, 160);
-const resize = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
+const resize = () => { look.size(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
 addEventListener('resize', resize); resize();
 
-const hud = new Hud(), input = new Input(canvas), sound = new Sound(), gore = new Gore(renderer, scene, $('lens')), world = new World(scene, gore);
+const hud = new Hud(), input = new Input(canvas), sound = new Sound(), gore = new Gore(renderer, scene, $('lens')), world = new World(scene, gore, renderer);
 let loaded = 0; const step = () => { $('loadbar').style.width = Math.min(100, (++loaded / 10) * 100) + '%'; };
-await Promise.all([loadBodies(), knights.loadKnights?.()]); step(); // first, because the Rat King walks on a man's skeleton
+await Promise.all([loadBodies(), loadPeople(), loadSurfaces(), knights.loadKnights?.()]); step(); // first, because the Rat King walks on a man's skeleton
 const hordes = await loadRats(scene, step);
 const game = new Game({ scene, hordes, gore, sound, hud, camera, input });
 const phones = new Phones(input);
@@ -120,8 +123,8 @@ function frame(dt, t) {
 
 hud.screen('title'); go('title'); $('loading').hidden = true;
 if (!hordes.real) hud.toast('Art folder not found: using stand-in rats.');
-let last = performance.now(), t = 0;
-const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; frame(dt, t); renderer.render(scene, camera); };
+let last = performance.now(), was = last, t = 0;
+const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; look.watch(now - was); was = now; frame(dt, t); look.render(scene, camera); };
 // ?test hands the clock to a script, for automated checks.
-if (params.has('test')) window.rk = { startMovie, movie: () => movie, THREE, hordes, scene, world, phones, game, gore, sound, input, Bot, join, begin, go, setKind, hud, cam, renderer, camera, step: (dt) => { t += dt; frame(dt, t); }, render: () => renderer.render(scene, camera), mode: () => mode };
+if (params.has('test')) window.rk = { startMovie, movie: () => movie, THREE, hordes, scene, world, phones, game, gore, sound, input, Bot, join, begin, go, setKind, hud, cam, renderer, camera, step: (dt) => { t += dt; frame(dt, t); }, look, render: () => look.render(scene, camera), mode: () => mode };
 else renderer.setAnimationLoop(loop);

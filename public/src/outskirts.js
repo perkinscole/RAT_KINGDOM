@@ -1,19 +1,13 @@
 // Story level one: the road through the farms outside the walls, at dusk. Everything here is built from code.
 import * as THREE from 'three';
+import { Smoke } from './look.js';
 import { Kit, gable, barrel, crate, brazier } from './world.js';
+import { KIND, ground, surface, water, shining } from './surface.js';
 import { seeded, rand, clamp } from './util.js';
 import { scurry } from './critters.js';
 
 const WEST = -18, EAST = 172, RIVER = { x0: 60, x1: 64.5 }, BARN = { x: 101, z: -11.5 }, CHAPEL = { x: 151, z: -13 };
 const road = (x) => 0.6 + Math.sin(x * 0.07) * 1.6 * Math.min(1, Math.abs(x - 62) / 14); // straightens up for the bridge
-
-function dirt() {
-  const R = seeded(11), S = 512, [c, b] = [0, 1].map(() => { const k = document.createElement('canvas'); k.width = k.height = S; return k; }), g = c.getContext('2d'), h = b.getContext('2d');
-  g.fillStyle = '#c4c4c4'; g.fillRect(0, 0, S, S); h.fillStyle = '#777'; h.fillRect(0, 0, S, S);
-  const dab = (n, r0, r1, col) => { for (let i = 0; i < n; i++) { const x = R() * S, y = R() * S, r = r0 + R() * r1, v = R(), a = R() * 3; for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { if (x + ox < -r || x + ox > S + r || y + oy < -r || y + oy > S + r) continue; for (const [k, s] of [[g, col(v)], [h, v > 0.5 ? 'rgba(255,255,255,.25)' : 'rgba(0,0,0,.25)']]) { k.fillStyle = s; k.beginPath(); k.ellipse(x + ox, y + oy, r, r * 0.6, a, 0, 7); k.fill(); } } } };
-  dab(160, 14, 40, (v) => (v > 0.5 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.09)')); dab(1500, 1, 4, (v) => (v > 0.6 ? 'rgba(255,250,235,.3)' : 'rgba(20,16,12,.28)'));
-  return [c, b].map((k, i) => { const t = new THREE.CanvasTexture(k); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (!i) t.colorSpace = THREE.SRGBColorSpace; return t; });
-}
 
 function cottage(k, glow, R, w, { burning = false, door = true } = {}) {
   const wall = ['#b3a07c', '#a08c6b', '#8f8370'][(R() * 3) | 0], wood = '#3b2618', thatch = burning ? '#1f1813' : ['#8a7242', '#7a6238', '#93804f'][(R() * 3) | 0], d = 4.4, h = 2.3;
@@ -23,9 +17,15 @@ function cottage(k, glow, R, w, { burning = false, door = true } = {}) {
   for (const s of [-1, 1]) { const lit = burning || R() < 0.6; (lit ? glow : k).box(0.6, 0.6, 0.08, burning ? '#ff7a1c' : lit ? '#ffb347' : '#14161a', s * w / 3, 1.7, d / 2 + 0.02); k.box(0.06, 0.6, 0.12, wood, s * w / 3, 1.7, d / 2 + 0.03); k.box(0.8, 0.09, 0.2, wood, s * w / 3, 1.36, d / 2 + 0.06); }
   const rh = 2 + R() * 0.5; k.add(gable(w + 0.9, rh, d + 1.3), thatch, 0, h + 0.35, 0); k.add(gable(w + 1, 0.35, 0.9), new THREE.Color(thatch).multiplyScalar(0.75), 0, h + 0.2 + rh, 0); k.box(0.7, 1.9, 0.7, '#55504b', w * 0.32, h + rh * 0.8, -0.7);
 }
+// A ball of leaves: a dark middle, and hundreds of small ones standing out from it.
+function leaves(k, R, r, color, x, y, z) {
+  const c = new THREE.Color(color), n = Math.round(190 * r * r + 60), p = [], q = [], v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(); k.add(new THREE.IcosahedronGeometry(r * 0.86, 0), c.clone().multiplyScalar(0.42), x, y, z);
+  for (let i = 0; i < n; i++) { v.set(R() - 0.5, R() - 0.5, R() - 0.5).normalize(); a.set(R() - 0.5, R() - 0.8, R() - 0.5).addScaledVector(v, 0.5).normalize(); b.crossVectors(a, v).normalize(); const s = 0.2 + R() * 0.16, m = r * (0.78 + R() * 0.26), o = [v.x * m, v.y * m * 0.9, v.z * m], at = (f, g) => p.push(o[0] + a.x * f * s + b.x * g * s, o[1] + a.y * f * s + b.y * g * s, o[2] + a.z * f * s + b.z * g * s); at(-1, 0); at(0, 0.42); at(1, 0); at(-1, 0); at(1, 0); at(0, -0.42); for (let j = 0; j < 6; j++) q.push(v.x * 0.8, v.y * 0.8 + 0.3, v.z * 0.8); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(q, 3)); g.userData = { kind: KIND.plain }; k.add(g, c.multiplyScalar(1.15), x, y, z);
+}
 const tree = (k, R, x, z, s = 1, dead = false) => k.at(x, 0, z, R() * 6, () => {
   k.cyl(0.12 * s, 0.26 * s, 2.6 * s, 6, '#33251a', 0, 1.3 * s, 0); if (dead) { for (let i = 0; i < 5; i++) { const a = i * 1.3; k.cyl(0.03 * s, 0.08 * s, 1.5 * s, 5, '#33251a', Math.cos(a) * 0.5 * s, (2.2 + i * 0.22) * s, Math.sin(a) * 0.5 * s, Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9); } return; }
-  for (let i = 0; i < 4; i++) k.add(new THREE.IcosahedronGeometry((0.8 + R() * 0.6) * s, 0), ['#39452a', '#46502c', '#59502a', '#6b4d25'][(R() * 4) | 0], (R() - 0.5) * 1.5 * s, (2.7 + R() * 1.2) * s, (R() - 0.5) * 1.5 * s, R() * 3, R() * 3, 0);
+  for (let i = 0; i < 4; i++) leaves(k, R, (0.8 + R() * 0.6) * s, ['#39452a', '#46502c', '#59502a', '#6b4d25'][(R() * 4) | 0], (R() - 0.5) * 1.5 * s, (2.7 + R() * 1.2) * s, (R() - 0.5) * 1.5 * s);
 });
 function fence(k, R, x0, x1, z) { for (let x = x0; x < x1; x += 1.7) { if (R() < 0.12) continue; k.box(0.13, 1, 0.13, '#4a3522', x, 0.5, z, 0, 0, (R() - 0.5) * 0.2); for (const y of [0.4, 0.8]) k.box(1.8, 0.09, 0.06, '#5b432c', x + 0.85, y + (R() - 0.5) * 0.08, z, 0, 0, (R() - 0.5) * 0.09); } }
 const hay = (k, x, z, r = 0.75) => { k.cyl(r, r, 1.2, 12, '#a88c45', x, r, z, Math.PI / 2, 0.3, 0); k.cyl(r * 0.6, r * 0.6, 1.24, 10, '#8a7034', x, r, z, Math.PI / 2, 0.3, 0); };
@@ -68,7 +68,7 @@ export class Outskirts {
     // Windmill, with sails that turn.
     put(48, -19, 0, (k, glow) => { k.cyl(1.7, 2.8, 8, 8, '#8f8370', 0, 4, 0); k.add(new THREE.ConeGeometry(2.1, 2, 8), '#4a3326', 0, 9, 0); glow.box(0.7, 0.9, 0.1, '#ffb347', 0, 3.4, 2.45); k.box(1, 1.8, 0.2, '#2c1a10', 0, 0.9, 2.75); });
     const sk = new Kit(); sk.cyl(0.25, 0.25, 0.6, 8, '#3b2817', 0, 0, 0, Math.PI / 2); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); sk.box(0.16, 4.6, 0.1, '#3b2817', -s * 2.3, c * 2.3, 0.2, 0, 0, a); for (let j = 0; j < 7; j++) sk.box(0.9, 0.42, 0.04, j % 3 ? '#b0a283' : '#94866a', -s * (1.2 + j * 0.48) + c * 0.5, c * (1.2 + j * 0.48) + s * 0.5, 0.2, 0, 0, a); }
-    const std = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92 }), lit = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+    const std = surface(), lit = shining();
     this.sails = sk.mesh(std); this.sails.position.set(48, 8, -16.4); scene.add(this.sails);
 
     // The barn. Its door comes off in your hands, eventually.
@@ -105,7 +105,7 @@ export class Outskirts {
   }
 
   ground(scene, gore) {
-    const [map, bump] = dirt(), mat = new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 1.6, vertexColors: true, roughness: 0.95 }); gore.ground.apply(mat);
+    const mat = ground('dirt', 1, { tile: 1, vertexColors: true }); gore.ground.apply(mat);
     const R = seeded(5), grass = new THREE.Color('#5f7142'), dry = new THREE.Color('#80784a'), mud = new THREE.Color('#7d7565'), c = new THREE.Color(), blotch = Array.from({ length: 60 }, () => [WEST + R() * (EAST - WEST), -24 + R() * 34, 3 + R() * 6]);
     for (const [x0, x1] of [[WEST - 40, RIVER.x0], [RIVER.x1, EAST + 40]]) {
       const w = x1 - x0, g = new THREE.PlaneGeometry(w, 74, Math.round(w), 74).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, -25), p = g.attributes.position, uv = g.attributes.uv, col = new Float32Array(p.count * 3);
@@ -115,8 +115,8 @@ export class Outskirts {
       }
       g.setAttribute('color', new THREE.BufferAttribute(col, 3)); const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; scene.add(mesh);
     }
-    const W = RIVER.x1 - RIVER.x0, cx = (RIVER.x0 + RIVER.x1) / 2; this.water = new THREE.Mesh(new THREE.PlaneGeometry(W, 74, 6, 60).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x27333a, roughness: 0.12, metalness: 0.25, flatShading: true })); this.water.position.set(cx, -0.42, -25); scene.add(this.water);
-    const k = new Kit(); for (let z = -40; z < 12; z += 1.1) for (const [x, s] of [[RIVER.x0, 1], [RIVER.x1, -1]]) k.add(new THREE.IcosahedronGeometry(0.5 + R() * 0.35, 0), ['#5a5348', '#4b463d', '#4d4a30'][(R() * 3) | 0], x + s * 0.1, -0.38, z + R() * 0.5, R() * 3, R() * 3, 0); scene.add(k.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 })));
+    const W = RIVER.x1 - RIVER.x0, cx = (RIVER.x0 + RIVER.x1) / 2; this.water = new THREE.Mesh(new THREE.PlaneGeometry(W, 74, 6, 60).rotateX(-Math.PI / 2), water(0x1c272c, { deep: 1.5 })); this.water.position.set(cx, -0.42, -25); scene.add(this.water);
+    const k = new Kit(); for (let z = -40; z < 12; z += 1.1) for (const [x, s] of [[RIVER.x0, 1], [RIVER.x1, -1]]) k.add(new THREE.IcosahedronGeometry(0.5 + R() * 0.35, 0), ['#5a5348', '#4b463d', '#4d4a30'][(R() * 3) | 0], x + s * 0.1, -0.38, z + R() * 0.5, R() * 3, R() * 3, 0); scene.add(k.mesh(surface()));
   }
   bridge(scene, std) {
     this.planks = []; const W = RIVER.x1 - RIVER.x0, n = 9, z = this.narrows[0].z;
@@ -124,9 +124,9 @@ export class Outskirts {
     const k = new Kit(); for (const s of [-1, 1]) for (const x of [RIVER.x0 - 0.3, RIVER.x1 + 0.3]) { k.box(0.24, 1.5, 0.24, '#4a3522', x, 0.6, z + s * 2.35); k.add(new THREE.SphereGeometry(0.17, 6, 5), '#4a3522', x, 1.4, z + s * 2.35); } scene.add(k.mesh(std));
     const r = new Kit(); for (const s of [-1, 1]) for (const y of [0.7, 1.15]) r.box(W + 0.5, 0.1, 0.1, '#5b432c', (RIVER.x0 + RIVER.x1) / 2, y, z + s * 2.35); this.rails = r.mesh(std); scene.add(this.rails);
   }
-  smoke(scene) { this.puffs = Array.from({ length: 60 }, (_, i) => ({ i, t: i / 60, a: rand(6) })); this.puffMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x2a2523, flatShading: true, roughness: 1, transparent: true, opacity: 0.55, depthWrite: false }), 60); this.puffMesh.frustumCulled = false; scene.add(this.puffMesh); this.mm = new THREE.Matrix4(); }
+  smoke(scene) { this.puffs = Array.from({ length: 60 }, (_, i) => ({ i, t: i / 60, a: rand(6) })); this.puffMesh = new Smoke(60); scene.add(this.puffMesh); }
   livestock(scene, R) {
-    const std = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 });
+    const std = surface();
     for (const [x, z] of [[8, -3], [9, -4], [15, 3], [17, 4.4], [30, 4], [47, -4], [49, -5], [76, 3.2], [78, -4.4], [113, 3], [114, -3.4]]) {
       const k = new Kit(), c = R() < 0.6 ? '#e4dcc6' : '#8a4b26'; k.add(new THREE.IcosahedronGeometry(0.2, 1).scale(0.85, 0.9, 1.25), c, 0, 0.3, 0); k.box(0.12, 0.2, 0.12, c, 0, 0.5, 0.18); k.add(new THREE.ConeGeometry(0.04, 0.1, 4), '#e0a030', 0, 0.54, 0.29, Math.PI / 2); k.box(0.03, 0.09, 0.12, '#b3201c', 0, 0.65, 0.18); k.box(0.14, 0.2, 0.06, c, 0, 0.45, -0.24, -0.5); for (const s of [-1, 1]) k.box(0.025, 0.16, 0.025, '#e0a030', s * 0.07, 0.08, 0);
       const mesh = k.mesh(std); mesh.position.set(x, 0, z); scene.add(mesh); const b = { x, z, r: 0.3, home: [x, z], mesh, yaw: R() * 6, t: R() * 3, vx: 0, vz: 0, broken: false };
@@ -143,7 +143,7 @@ export class Outskirts {
     this.t += dt; this.sails.rotation.z += dt * 0.35; this.water.position.y = -0.42 + Math.sin(this.t * 1.2) * 0.03; const vx = game.view.x; this.far.position.x = vx * 0.86;
     if (this.fallen && this.fallen < 2) { this.fallen = Math.min(2, this.fallen + dt * 2.4); this.door.rotation.x = Math.min(Math.PI / 2 - 0.03, this.fallen * this.fallen * 0.8); this.door.position.y = Math.min(0.1, this.fallen * 0.1); }
     const near = this.fires.filter((f) => f.s > 1.2 && Math.abs(f.x - vx) < 34); let n = 0;
-    if (near.length) for (const p of this.puffs) { p.t += dt * 0.22; if (p.t > 1) { p.t -= 1; p.a = rand(6); } const f = near[p.i % near.length], s = f.s * (0.25 + p.t * 0.75) * Math.min(1, (1 - p.t) * 4); this.puffMesh.setMatrixAt(n++, this.mm.makeScale(s, s, s).setPosition(f.x + p.t * 5 + Math.sin(p.a + p.t * 5) * 0.5, f.y + f.s * 0.9 + p.t * 9, f.z - p.t * 2 + Math.cos(p.a) * 0.4)); } this.puffMesh.count = n; this.puffMesh.instanceMatrix.needsUpdate = true;
+    if (near.length) for (const p of this.puffs) { p.t += dt * 0.22; if (p.t > 1) { p.t -= 1; p.a = rand(6); } const f = near[p.i % near.length], s = f.s * (0.7 + p.t * 1.5); this.puffMesh.set(n++, f.x + p.t * 5 + Math.sin(p.a + p.t * 5) * 0.5, f.y + f.s * 0.9 + p.t * 9, f.z - p.t * 2 + Math.cos(p.a) * 0.4, s, 0.6 * Math.min(1, p.t * 6) * (1 - p.t)); } this.puffMesh.done(n);
     for (const b of this.chickens) scurry(b, game, dt);
   }
 }

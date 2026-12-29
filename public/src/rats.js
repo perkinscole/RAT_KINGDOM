@@ -6,6 +6,7 @@ import { BIG, BONE_NAMES, HINGE, BELLY } from './sculpt.js';
 import { ratKing, kingPose, KING_CLIPS } from './ratking.js';
 
 const SCALE = 0.0075; // the rat files are in centimetres, and these are big rats
+const LAYERS = 9; // of fur, at most
 const CAPACITY = 420, WIDTH = 2048; // WIDTH is how many vertices fit on one row of the animation texture
 export const KINDS = ['baby', 'rat', 'spikey', 'monster'];
 const FILES = { baby: 'baby rat/basic.fbx', rat: 'rat/Rat@basic.fbx', spikey: 'spikey rat/basic.fbx', monster: 'monster rat/basic.fbx' };
@@ -26,6 +27,9 @@ const VERT_HEAD = /* glsl */`
   vec4 ratAt(float frame) { int i = int(frame) * ratVerts + int(aVid); return texelFetch(ratTex, ivec2(i % 2048, i / 2048), 0); }
   #ifdef FLESH
     attribute vec3 aMat; varying vec3 vMat; varying vec3 vRest;
+    #ifdef SHELL
+      attribute float aShell; uniform float uShells, uShag; varying float vLayer;
+    #endif
     // The texture's spare number holds the surface direction, two halves packed into one.
     vec3 ratNormal(float w) { vec2 e = vec2(floor(w) / 2047.0, fract(w) / 0.999) * 2.0 - 1.0; vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y)); if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x < 0.0 ? -1.0 : 1.0, n.y < 0.0 ? -1.0 : 1.0); return normalize(n); }
   #endif
@@ -35,6 +39,9 @@ const VERT_POS = /* glsl */`
   vec3 transformed = mix(ratA.xyz, ratB.xyz, iAnim.z);
   #ifdef FLESH
     vRest = position; vMat = aMat;
+  #endif
+  #ifdef SHELL
+    vLayer = aShell / uShells; transformed += normalize(objectNormal + vec3(0.0, -0.45, -0.25) * vLayer) * vLayer * uShag * smoothstep(0.36, 0.12, aMat.x);
   #endif
   vRat = transformed; vCut = iCut; vTint = iTint; vGore = iAnim.w;
 `;
@@ -49,17 +56,27 @@ const FLESH_HEAD = /* glsl */`
   float fNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(fHash(i), fHash(i + vec3(1,0,0)), f.x), mix(fHash(i + vec3(0,1,0)), fHash(i + vec3(1,1,0)), f.x), f.y), mix(mix(fHash(i + vec3(0,0,1)), fHash(i + vec3(1,0,1)), f.x), mix(fHash(i + vec3(0,1,1)), fHash(i + vec3(1,1,1)), f.x), f.y), f.z); }
   float fSkin(vec3 p) { return fNoise(p * 30.0) * 0.6 + fNoise(p * 75.0) * 0.4; }
 `;
+// Fur is the same skin drawn again a little further out each time, keeping only the dots where a tuft passes through.
+const TUFTS = /* glsl */`
+  vec3 tq = vRest * 46.0, tc = floor(tq); float tuft = 9.0, tone = 0.0;
+  for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { vec3 c = tc + vec3(x, y, z); float h = fHash(c); vec3 o = c + vec3(h, fract(h * 57.31), fract(h * 113.7)) - tq; float d = dot(o, o) * (0.8 + h * 0.9); if (d < tuft) { tuft = d; tone = h; } }
+  float patchy = smoothstep(0.22, 0.42, fNoise(vRest * 5.0 + 9.0)); if (tuft > 0.42 * (1.0 - vLayer * (1.35 - patchy * 0.4)) * patchy) discard;
+`;
+const FUR = { layers: { value: LAYERS } }, SHAG = 0.068;
 const CLIP = 'if (dot(vCut.xyz, vCut.xyz) > 0.0 && dot(vCut.xyz, vRat) + vCut.w + sin(vRat.y * 40.0) * 0.012 + sin(vRat.x * 55.0) * 0.01 < 0.0) discard;';
 
-function patch(material, tex, verts, colour, flesh) {
+function patch(material, tex, verts, colour, flesh, shell) {
+  if (shell) material.defines = { ...material.defines, SHELL: 1 };
   if (flesh) material.defines = { ...material.defines, FLESH: 1 };
   material.onBeforeCompile = (s) => {
+    if (shell) Object.assign(s.uniforms, { uShells: FUR.layers, uShag: { value: SHAG } });
     s.uniforms.ratTex = { value: tex }; s.uniforms.ratVerts = { value: verts };
     s.vertexShader = VERT_HEAD + s.vertexShader.replace('#include <begin_vertex>', VERT_POS);
     s.fragmentShader = FRAG_HEAD + s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + CLIP);
     if (!colour) return;
     if (flesh) {
       s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(mix(ratNormal(ratAt(iAnim.x).w), ratNormal(ratAt(iAnim.y).w), iAnim.z));');
+      if (shell) s.fragmentShader = 'varying float vLayer;\n' + s.fragmentShader.replace(CLIP, CLIP + TUFTS);
       s.fragmentShader = FLESH_HEAD + s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.95, 0.24, vMat.x) + (ratSkin - 0.5) * 0.3 * vMat.z;').replace('#include <normal_fragment_maps>', /* glsl */`
         if (vMat.z > 0.5) {
           vec3 px = dFdx(vViewPosition), py = dFdy(vViewPosition); float hx = dFdx(ratSkin), hy = dFdy(ratSkin);
@@ -86,6 +103,9 @@ function patch(material, tex, verts, colour, flesh) {
       #endif
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.28, 0.0, 0.01), gore * 0.9);
       // The inside of a cut rat shows its back faces. Painting those as meat makes the cut look solid.
+      #ifdef SHELL
+        diffuseColor.rgb *= (0.45 + vLayer * 1.5) * (0.65 + tone * 0.8);
+      #endif
       bool meat = !gl_FrontFacing && dot(vCut.xyz, vCut.xyz) > 0.0;
       if (meat) diffuseColor.rgb = mix(vec3(0.5, 0.015, 0.02), vec3(0.75, 0.3, 0.25), step(0.8, ratHash(vRat * 30.0)));
     `).replace('#include <emissivemap_fragment>', /* glsl */`
@@ -94,6 +114,7 @@ function patch(material, tex, verts, colour, flesh) {
       #endif
       if (meat) totalEmissiveRadiance += vec3(0.16, 0.0, 0.0);
       totalEmissiveRadiance += vec3(1.0, 0.85, 0.7) * max(vTint.a, 0.0);
+      { vec3 nr = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); float rim = 1.0 - abs(dot(nr, normalize(vViewPosition))); totalEmissiveRadiance += (diffuseColor.rgb + 0.04) * vec3(0.55, 0.65, 0.9) * (0.1 + rim * rim * 0.9) * 1.0; } // so black rats never vanish into the dark
     `);
   };
   return material;
@@ -118,7 +139,13 @@ class Horde {
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
-    this.n = 0;
+    this.n = 0; if (index) this.fur = this.grow(g, texture, verts, flesh, index);
+  }
+  grow(g, texture, verts, flesh, index) {
+    const at = new Map(), tris = []; for (let i = 0; i < index.length; i += 3) { let a = 0; for (let j = 0; j < 3; j++) { const v = index[i + j]; if (flesh[v * 3 + 2] > 0.5 && flesh[v * 3] < 0.36) a++; } if (a < 3) continue; for (let j = 0; j < 3; j++) { const v = index[i + j]; if (!at.has(v)) at.set(v, at.size); tris.push(at.get(v)); } }
+    const from = [...at.keys()], N = from.length, L = LAYERS, f = new THREE.InstancedBufferGeometry(), copy = (n) => { const a = g.attributes[n], k = a.itemSize, o = new Float32Array(N * L * k); for (let l = 0; l < L; l++) for (let i = 0; i < N; i++) for (let c = 0; c < k; c++) o[(l * N + i) * k + c] = a.array[from[i] * k + c]; f.setAttribute(n, new THREE.BufferAttribute(o, k)); }; for (const n of ['position', 'normal', 'aMat', 'color', 'aVid']) copy(n);
+    const shell = new Float32Array(N * L), idx = new Uint32Array(tris.length * L); for (let l = 0; l < L; l++) { shell.fill(l + 1, l * N, (l + 1) * N); for (let i = 0; i < tris.length; i++) idx[l * tris.length + i] = tris[i] + l * N; } f.setAttribute('aShell', new THREE.BufferAttribute(shell, 1)); f.setIndex(new THREE.BufferAttribute(idx, 1)); for (const n of ['iAnim', 'iCut', 'iTint']) f.setAttribute(n, g.attributes[n]);
+    const m = new THREE.InstancedMesh(f, patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), texture, verts, true, true, true), 1); m.instanceMatrix = this.mesh.instanceMatrix; m.frustumCulled = false; m.receiveShadow = true; m.each = tris.length; return m;
   }
   // clip time is 0..1. Looping clips wrap, the others hold their last frame.
   push(matrix, clip, t, { gore = 0, cut = null, flash = 0, r = 1, g = 1, b = 1 }) {
@@ -134,11 +161,13 @@ class Horde {
   }
   flush() {
     this.mesh.count = this.n;
-    this.mesh.visible = this.n > 0;
+    this.mesh.visible = this.n > 0; if (this.fur) { this.fur.count = this.n; this.fur.visible = this.n > 0 && FUR.layers.value > 0; this.fur.geometry.setDrawRange(0, this.fur.each * FUR.layers.value); }
     for (const a of [this.mesh.instanceMatrix, this.anim, this.cut, this.tint]) a.needsUpdate = true;
     this.n = 0;
   }
 }
+
+export const setFur = (part) => { FUR.layers.value = Math.round(LAYERS * part); };
 
 function makeTexture(frames, verts, normals) {
   const rows = Math.ceil(frames.length * verts / WIDTH), data = new Float32Array(rows * WIDTH * 4);
@@ -317,7 +346,7 @@ export async function loadRats(scene, onProgress) {
   for (const k in BIG) { baked[k] = bakeSculpt(BIG[k](), pose); await new Promise((r) => setTimeout(r)); }
   baked.ratking = bakeSculpt(ratKing(), kingPose(), KING_CLIPS);
   const hordes = {};
-  for (const k in baked) { hordes[k] = new Horde(baked[k]); scene.add(hordes[k].mesh); }
+  for (const k in baked) { hordes[k] = new Horde(baked[k]); scene.add(hordes[k].mesh); if (hordes[k].fur) scene.add(hordes[k].fur); }
   hordes.real = real;
   return hordes;
 }
