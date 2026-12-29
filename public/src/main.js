@@ -42,7 +42,8 @@ let kind = KINDS.includes(localStorage.ratMode) ? localStorage.ratMode : KINDS[0
 const setKind = (k) => { kind = localStorage.ratMode = k; hud.modes(k); };
 for (const b of document.querySelectorAll('#modes button')) b.addEventListener('click', () => { b.blur(); setKind(b.dataset.kind); });
 let mode = 'title', paused = false, overT = 0, bots = 0;
-const video = $('teaser'), hasTeaser = (await fetch('/original/Plague_Teaser.mp4', { method: 'HEAD' })).ok;
+const video = $('teaser'), there = async (f) => (await fetch('/original/' + f, { method: 'HEAD' })).ok, FILM = 'Opening_Movie.mp4', hasFilm = await there(FILM), hasTeaser = hasFilm || await there('Plague_Teaser.mp4');
+if (hasFilm) { video.src = '/original/' + FILM; video.hidden = false; $('video').classList.add('film'); }
 
 function go(m) { mode = m; hud.screen(m); hud.black(false); if (m === 'lobby') { hud.lobby(game.players); if (!sound.wantMusic) sound.music(true); } }
 // again: carry on with the story from the last checkpoint.
@@ -73,14 +74,16 @@ function spares(dt) {
     k.root.visible = want; if (want) { k.root.position.set(place(i), 0, 3.6); k.play('Sword_Idle'); k.update(dt); }
   }
 }
-// The opening movie is played live, in time with the sound of Cole's original teaser.
+// The opening movie. If the rendered film is in the art folder, that is shown. If not, the movie is played live,
+// in time with the sound of Cole's original teaser.
 let movie = null;
-function startMovie() { movie = world.use('movie', (g) => new Movie(g)); movie.begin(game, world, camera, renderer); game.setLevel(movie); go('video'); $('words').textContent = ''; video.currentTime = 0; video.play().catch(endVideo); }
+function startMovie() { if (hasFilm) { go('video'); video.currentTime = 0; video.play().catch(endVideo); return; } movie = world.use('movie', (g) => new Movie(g)); movie.begin(game, world, camera, renderer); game.setLevel(movie); go('video'); $('words').textContent = ''; video.currentTime = 0; video.play().catch(endVideo); }
 function playMovie(dt) {
+  if (!movie) return;
   movie.t += dt; if (!params.has('test') && Math.abs(movie.t - video.currentTime) > 0.1) movie.t = video.currentTime;
   $('dim').style.opacity = movie.black; const now = WORDS.findLast(([at]) => movie.t >= at)?.[1] || ''; if ($('words').textContent !== now) $('words').textContent = now; $('video').classList.toggle('name', movie.t > 90.5);
 }
-function endVideo() { if (mode !== 'video') return; video.pause(); movie.end(); toSquare(); cam.x = cam.z = 0; go('lobby'); }
+function endVideo() { if (mode !== 'video') return; video.pause(); if (movie) { movie.end(); toSquare(); } cam.x = cam.z = 0; go('lobby'); }
 game.onOver = () => { overT = 0; };
 video.addEventListener('ended', endVideo);
 
