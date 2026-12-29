@@ -81,14 +81,33 @@ def _(F,T0):
     O,D=loadset('hold'); B_=D['box']; bx=G(*B_['pos']); O['box'].location=bx; O['box'].rotation_euler=(0,0,B_['ry']); t=np.arange(F+1)/FPS; cam=shoot(lambda u,t:hand(mixv([-2.6,1.45,2.6,-1.8,.65,-3.4,34,5.7],[.25,1.32,1.75,1.05,.93,-2.3,29,3.75],sm(u*1.3)),t,.03),F); dof(2.2)
     op=ease(1.75,2.5,t)*.13+.012*np.sin(t*21)*ease(1.7,2.2,t); l=O['lid']; l.parent=O['box']; keys(l,'location',np.stack([0*t,0*t,B_['h']+op],1)); keys(l,'rotation_euler',np.stack([op*1.1,0*t,0*t],1)); c=np.cos(B_['ry']); s=np.sin(B_['ry'])
     for i,(dx,dz,k) in enumerate(((-.2,-.02,'rat'),(.24,.06,'plague'))): p=G(B_['pos'][0]+dx*c+.05*s,B_['h']-.36,B_['pos'][2]-.12+dz); rat(f'peek{i}',k,F,seed=i+2,path=(np.stack([p[0]+0*t,p[1]-.35*0+0*t,p[2]-.32+.30*ease(1.9+i*.25,2.7+i*.2,t)],1),np.full(F+1,B_['ry']+(-.15 if i else .2)),np.full(F+1,.12)),plague=.5*i,hairs=60000,scale=.72,wide=.9)
-    lk=O['lamp']; a=np.sin((T0+t)*1.5)*.16; keys(lk,'rotation_euler',np.stack([.04*np.sin((T0+t)*1.1),a,0*t],1)); lk.location=G(*D['lamp']); p=light('POINT',(0,0,-1.42),(0,0,-3),170,(1,.62,.3),.07); p.parent=lk; light('AREA',G(3.8,3.0,3.2),G(.9,.8,-2),120,(.5,.64,1),1.4); light('AREA',G(-1.6,2.9,1.6),G(.8,.7,-2.4),95,(1,.66,.34),.8); coins((-1.8,-3.4),1.7,1500); light('AREA',G(4.6,2.4,-7),G(0,.6,-2.5),160,(1,.45,.16),.7); world((.02,.013,.01),1.); fogbox(.03,(1,.85,.65),(-7,-3,-.3),(7,12,5.4),.3); embers(60,(-3,-1.5,.3),(3,5,3),F,T0,.0028,.08,4,.05,3.); lens((0,0,0),60,300,0,.5,.45,((1,.93,.85),(1.05,1,.92)),thresh=1.6)
+    lk=O['lamp']; a=np.sin((T0+t)*1.5)*.16; keys(lk,'rotation_euler',np.stack([.04*np.sin((T0+t)*1.1),a,0*t],1)); lk.location=G(*D['lamp']); p=light('POINT',(0,0,-1.42),(0,0,-3),170,(1,.62,.3),.07); p.parent=lk; light('AREA',G(3.8,3.0,3.2),G(.9,.8,-2),120,(.5,.64,1),1.4); light('AREA',G(-1.6,2.9,1.6),G(.8,.7,-2.4),95,(1,.66,.34),.8); coins((-1.8,-3.4),1.7,15000); light('AREA',G(-3.2,2.5,.2),G(-1.7,.4,-3.),85,(1,.74,.42),.5); light('AREA',G(4.6,2.4,-7),G(0,.6,-2.5),160,(1,.45,.16),.7); world((.02,.013,.01),1.); fogbox(.03,(1,.85,.65),(-7,-3,-.3),(7,12,5.4),.3); embers(60,(-3,-1.5,.3),(3,5,3),F,T0,.0028,.08,4,.05,3.); lens((0,0,0),60,300,0,.5,.45,((1,.93,.85),(1.05,1,.92)),thresh=1.6)
+def loot():
+    m=M_('gold').copy(); m.name='loot'
+    for n in m.node_tree.nodes:
+        if n.type=='BSDF_PRINCIPLED':
+            for k,v in(('Metallic',.55),('Roughness',.3),('Base Color',(.92,.5,.08,1))):
+                for l in list(n.inputs[k].links): m.node_tree.links.remove(l)
+                n.inputs[k].default_value=v
+    return m
 def coins(c,r,n):
-    bpy.context.view_layer.update(); dg=bpy.context.evaluated_depsgraph_get(); S=bpy.context.scene; rr=np.random.default_rng(3); vs=[];fs=[]; a=np.linspace(0,6.2832,14,endpoint=False); k=0
+    """A slumped heap of loose coins over the old mound: ridges and a spill towards the crate, each coin lying on the slope with its own tilt"""
+    bpy.context.view_layer.update(); dg=bpy.context.evaluated_depsgraph_get(); S=bpy.context.scene; rr=np.random.default_rng(3); N=61; g=np.linspace(-r*1.35,r*1.35,N); base=np.zeros((N,N))
+    for i in range(N):
+        for j in range(N):
+            hit,p,*_=S.ray_cast(dg,Vector((c[0]+g[i],-(c[1]+g[j]),1.5)),Vector((0,0,-1))); base[i,j]=p.z if hit and np.hypot(g[i],g[j])<r*1.02 and p.z<1.1 else 0
+    P=np.pad(base,2,mode='edge'); med=np.median(np.stack([P[a:a+N,b:b+N] for a in range(5) for b in range(5)]),0); X,Z=np.meshgrid(g,g,indexing='ij'); H=med+.075*(med>.05)
+    for x,z,h,w in ((.75,.95,.3,.42),(-.7,.75,.24,.34),(1.25,.2,.26,.36),(.15,.3,.16,.3),(-.35,-.2,.2,.32),(.35,1.45,.12,.3)): H=np.maximum(H,0)+h*np.exp(-((X-x)**2+(Z-z)**2)/(w*w))*(1 if h<.2 else .9)
+    for k in range(14): a=rr.uniform(0,6.28); f=rr.uniform(3,11); H=H+np.sin(X*np.cos(a)*f+Z*np.sin(a)*f+k)*.05/f**.5*np.clip(H*5,0,1)
+    H=np.where(H<.035,-.05,H); at=lambda A,x,z:(lambda u,v:(lambda i,j,a,b:A[i,j]*(1-a)*(1-b)+A[i+1,j]*a*(1-b)+A[i,j+1]*(1-a)*b+A[i+1,j+1]*a*b)(int(u),int(v),u%1,v%1))(np.clip((x-g[0])/(g[1]-g[0]),0,N-1.01),np.clip((z-g[0])/(g[1]-g[0]),0,N-1.01))
+    mesh('heap',np.stack([X+c[0],-(Z+c[1]),H-.012],-1).reshape(-1,3),[(i*N+j,i*N+j+1,(i+1)*N+j+1,(i+1)*N+j) for i in range(N-1) for j in range(N-1) if max(H[i,j],H[i+1,j],H[i,j+1],H[i+1,j+1])>0],loot())
+    vs=[];fs=[]; a=np.linspace(0,6.2832,14,endpoint=False); k=0
     for i in range(n):
-        q=rr.uniform(0,6.28); d=r*rr.random()**.6; x,z=c[0]+np.cos(q)*d,c[1]+np.sin(q)*d; hit,p,nn,_,ob,_=S.ray_cast(dg,Vector((x,-z,1.5)),Vector((0,0,-1)))
-        if not hit or p.z>1.25 or (p.z<.12 and rr.random()<.72): continue
-        nn=(nn+Vector(rr.normal(size=3)*.32)).normalized(); M=nn.to_track_quat('Z','Y').to_matrix(); R0=rr.uniform(.026,.04); ring=[(np.cos(t)*R0,np.sin(t)*R0,h) for h in(0,.006) for t in a]; vs+=[tuple(p+M@Vector(w)+nn*.006) for w in ring]; b=k*28; fs+=[tuple(range(b+14,b+28)),tuple(range(b+13,b-1,-1))]+[(b+j,b+(j+1)%14,b+14+(j+1)%14,b+14+j) for j in range(14)]; k+=1
-    mesh('coins',np.array(vs),fs,M_('gold'),smooth=False)
+        q=rr.uniform(0,6.28); d=r*1.32*rr.random()**.55; x,z=np.cos(q)*d,np.sin(q)*d; h=at(H,x,z); on=h>.03
+        if not on and (rr.random()<.9 or d>r*1.3): continue
+        e=.05; nn=Vector((at(H,x-e,z)-at(H,x+e,z),at(H,x,z+e)-at(H,x,z-e),2*e)).normalized() if on else Vector((0,0,1)); nn=(nn+Vector(rr.normal(size=3)*(.3 if on else .03))).normalized(); M=nn.to_track_quat('Z','Y').to_matrix(); R0=rr.uniform(.03,.046); p=Vector((c[0]+x,-(c[1]+z),(h if on else .004)+rr.random()*.03*on))
+        ring=[(np.cos(t)*R0,np.sin(t)*R0,y) for y in(0,.008) for t in a]; vs+=[tuple(p+M@Vector(w)) for w in ring]; b=k*28; fs+=[tuple(range(b+14,b+28)),tuple(range(b+13,b-1,-1))]+[(b+j,b+(j+1)%14,b+14+(j+1)%14,b+14+j) for j in range(14)]; k+=1
+    mesh('coins',np.array(vs),fs,loot(),smooth=False)
 def crate(sz=.6):
     O,D=loadset('hold',skip=('set','lamp')); e=O['box']; O['lid'].parent=e; O['lid'].location=(0,0,D['box']['h']); e.scale=(sz/D['box']['size'],)*3; return e
 @shot('dock',19.2,23.66)
@@ -187,11 +206,53 @@ def _(F,T0):
     fires(D,cam,F); townsky((-10,46,-128),low=(.12,.085,.08),lit=(.42,.33,.3),mcol=(1,.8,.6)); light('AREA',G(-3.6,3.6,4),G(0,1.2,-5),950,(1,.66,.36),1.6); light('AREA',G(3,6,-16),G(0,1,-7),1500,(.46,.62,1),2.4); light('AREA',G(3.6,3,2),G(0,1.2,-4),260,(.7,.8,1),1.6); lens((.065,.05,.052),9,80,.9,.4,.45,((1.,.95,.98),(1.06,1.,.92)))
 @shot('fall',55.7,60.66)
 def _(F,T0):
-    O,D=loadset('burn'); t=np.arange(F+1)/FPS; J=lambda t,a,k:k*np.exp(-max(t-a,0)*3)*(t>a)
+    O,D=loadset('burn'); (timber(D) if F>90 else 0); t=np.arange(F+1)/FPS; J=lambda t,a,k:k*np.exp(-max(t-a,0)*3)*(t>a)
     def path(u,t): q=hand(mixv([-7,8.4,6,-1,7.4,-40,38,34],[3,11.5,8,1,8.6,-44,40,36],soft(u)),t,.05); j=J(t,3.75,.10); q[0]+=j*np.sin(t*60); q[1]+=j*np.cos(t*77); return q
     cam=shoot(path,F); f=np.clip((t-2.05)/1.8,0,1); tw=O['tower']; tw.location=G(*D['tower']); keys(tw,'rotation_euler',np.stack([0*t-.06*f,f**2.2*1.42,0*t],1)); keys(tw,'location',np.stack([D['tower'][0]+0*t,-D['tower'][2]+0*t,D['tower'][1]-f*f*1.6],1)); fr=[q for q in D['fires'] if q[3]>.1]
     for i,q in enumerate(fr): flame(*G(q[0],q[1]-.8,q[2]+.6),h=q[3]*1.9,w=q[3]*1.35,cam=cam,power=900*q[3]/3 if i%2==0 else 0,seed=i,F=F,shadow=1.2,n=2)
     smoke([G(q[0],q[1]+1.5,q[2]-.5) for q in fr[::2]],9,cam,F,T0,4,(.035,.02,.017),(.55,.11,.02),.62,1.6); embers(260,(-26,-6,1),(26,52,26),F,T0,.05,3.,3,1.2,24.); light('POINT',G(-6.4,1.2,-22),(0,0,0),1500,(1,.42,.12),1.); sky((.62,.17,.045),(.045,.014,.016),cloud=(.05,.018,.016),lit=(.75,.2,.06),moon=G(38,50,-120),mr=.05,mcol=(1,.5,.3),halo=.4,cover=.7,strength=.9); sun((16,16,-30),1.5,(1,.5,.25),.1); light('AREA',G(-6,22,16),G(0,4,-24),11000,(.5,.58,1),8); light('AREA',G(10,14,4),G(0,3,-18),3500,(1,.5,.22),4); lens((.30,.075,.022),24,170,.8,.55,.4,((1.05,.92,.92),(1.06,1.,.88)))
+def timber(D,far=75,seed=5):
+    """Turns the plain block houses of a town into timber-framed ones: plaster, posts, sills, braces, windows, barge boards, chimneys and bricks"""
+    rr=np.random.default_rng(seed); W=Bin(); Pl=Bin(); St=Bin(); Li=Bin(); q8=[(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)]
+    def beam(B,a,b,w,d,n,c):
+        a,b,n=np.array(a,float),np.array(b,float),np.array(n,float); u=b-a; L=np.linalg.norm(u); u/=L; s=np.cross(n,u); s/=np.linalg.norm(s); V=np.array([a+u*L*i+s*w*(j-.5)+n*d*k for i in(0,1) for j in(0,1) for k in(-.3,1)]); V+=rr.normal(0,.012,V.shape); T=[t for f in q8 for t in((f[0],f[1],f[2]),(f[0],f[2],f[3]))]
+        B.add(V,np.array(T),np.array(c)*rr.uniform(.75,1.2),(V if B is not W else V@np.stack([s,n,u],1))+rr.uniform(-9,9,3),rr.random())
+    for m in D['meshes']:
+        if m['tag']!='set': continue
+        P=dec(m['pos']); P=np.stack([P[:,0],-P[:,2],P[:,1]],1); a=0; prev=None
+        for typ,n in m['parts']:
+            v=P[a:a+n]; a+=n
+            if typ=='Gable' and prev is not None and prev[:,1].mean()<far:
+                b=np.unique(prev.round(3),axis=0); z0,z1=b[:,2].min(),b[:,2].max(); lo=b[b[:,2]<z0+.01][:,:2]; c=lo.mean(0); e=lo[1]-lo[0]; cand=[q-lo[0] for q in lo[1:]]; cand.sort(key=np.linalg.norm); X,Y=cand[0],cand[1]; w,d=np.linalg.norm(X),np.linalg.norm(Y); X=X/w; Y=Y/d; h=z1-z0; near=c[1]<48
+                shade=np.array([(.46,.36,.25),(.52,.44,.33),(.40,.30,.21),(.44,.33,.27)][rr.integers(4)]); dark=np.array((.055,.036,.024)); nf=max(1,int(round(h/2.7))); Z=np.array([0,0,1.])
+                top=v[v[:,2]>v[:,2].max()-1e-2]; rz=v[:,2].max(); ra=top[np.argmin(top[:,0]*3+top[:,1])]; rb=top[np.argmax(top[:,0]*3+top[:,1])]; ax=(rb-ra)[:2]; ax=ax/max(np.linalg.norm(ax),1e-6)
+                for N,U,half,wide in((X,Y,w/2,d),(-X,Y,w/2,d),(Y,X,d/2,w),(-Y,X,d/2,w)):
+                    if np.dot(np.array([-2,8])-(c+N*half),N)<0: continue
+                    N3=np.array([*N,0]); U3=np.array([*U,0]); at=lambda u,z,o=0:np.array([*(c+N*(half+o)+U*u),z]); H=wide/2
+                    V=np.array([at(-H,z0,.03),at(H,z0,.03),at(H,z1,.03),at(-H,z1,.03)]); Pl.add(V,np.array([(0,1,2),(0,2,3)]),shade,V.copy(),rr.random())
+                    k=max(2,int(round(wide/1.55))); us=np.linspace(-H,H,k+1)
+                    for i,u in enumerate(us): beam(W,at(np.clip(u,-H+.12,H-.12),z0),at(np.clip(u,-H+.12,H-.12),z1),.30 if i in(0,k) else .19,.13,N3,dark)
+                    for f in range(nf+1): z=z0+h*f/nf; z=min(max(z,z0+.15),z1-.12); beam(W,at(-H-.05,z),at(H+.05,z),.30,.17,N3,dark)
+                    for f in range(nf):
+                        za,zb=z0+h*f/nf+.15,z0+h*(f+1)/nf-.15
+                        for i in range(k):
+                            r=rr.random(); ua,ub=us[i]+.1,us[i+1]-.1; um=(ua+ub)/2; zm=(za+zb)/2+.1
+                            if r<.34 or (i in(0,k-1) and r<.7): beam(W,at(ua,za) if i<k/2 else at(ub,za),at(ub,zb) if i<k/2 else at(ua,zb),.17,.11,N3,dark)
+                            elif r<.80:
+                                ww,hh=min(.42,(ub-ua)*.36),.5; V=np.array([at(um-ww,zm-hh,.06),at(um+ww,zm-hh,.06),at(um+ww,zm+hh,.06),at(um-ww,zm+hh,.06)]); on=rr.random()<.55; (Li if on else W).add(V,np.array([(0,1,2),(0,2,3)]),np.array((1,.62,.2) if on else (.01,.01,.014)),V.copy(),rr.random())
+                                for s_ in(-1,1): beam(W,at(um+s_*ww,zm-hh-.08),at(um+s_*ww,zm+hh+.08),.11,.17,N3,dark); beam(W,at(um-ww-.1,zm+s_*hh),at(um+ww+.1,zm+s_*hh),.12,.2,N3,dark)
+                                if near:
+                                    beam(W,at(um,zm-hh),at(um,zm+hh),.05,.1,N3,dark); beam(W,at(um-ww,zm),at(um+ww,zm),.05,.1,N3,dark)
+                                    for s_ in(-1,1):
+                                        if rr.random()<.7: beam(W,at(um+s_*(ww+.27),zm-hh),at(um+s_*(ww+.27),zm+hh),.36,.12,N3,(.10,.045,.03))
+                    if abs(np.dot(N,ax))>.8: # a gable end: boards up to the ridge, a king post and a tie beam
+                        g=at(0,rz,.0); 
+                        for s_ in(-1,1): beam(W,at(s_*(H+.25),z1-.05,.18),g+N3*.18,.3,.16,N3,dark); beam(W,at(s_*H*.5,z1,.05),at(s_*H*.5,z1+(rz-z1)*.5,.05),.18,.13,N3,dark)
+                        V=np.array([at(-H,z1,.03),at(H,z1,.03),g+N3*.03]); Pl.add(V,np.array([(0,1,2)]),shade,V.copy(),rr.random()); beam(W,at(0,z1,.05),g+N3*.05-Z*.2,.22,.14,N3,dark); beam(W,at(-H*.5,z1+(rz-z1)*.5,.05),at(H*.5,z1+(rz-z1)*.5,.05),.2,.14,N3,dark)
+                ra3,rb3=ra-np.array([*ax,0])*.2,rb+np.array([*ax,0])*.2; beam(W,ra3,rb3,.34,.16,Z,(.07,.045,.035))
+                if rr.random()<.8: p=ra+(rb-ra)*rr.uniform(.2,.8)+np.array([-ax[1],ax[0],0])*rr.uniform(-.9,.9); ch=rr.uniform(.8,1.7); beam(St,p-Z*1.4,p+Z*ch,.85,.62,np.array([*ax,0]),(.24,.15,.12)); beam(St,p+Z*(ch-.16),p+Z*(ch+.06),1.08,.8,np.array([*ax,0]),(.2,.13,.11))
+            prev=v if typ=='BoxGeometry' else None
+    for B,k,bev in((W,'wood',0),(Pl,'plaster',0),(St,'stone',.02),(Li,'glow',0)): B.obj('timber '+k,k,None,bev,smooth=False)
 def piper(F):
     L=dict(cloth='#0a090c',trim='#0a090c',hose='#050505',skin='#1a1614',hair='#050505',hat='none',robe=1,style='long',face=dict(nose=1.6,hook=1,jaw=.8,cheek=1.4,age=1),seed=40); a,p,c=person('piper',L); bk=M_('black')
     n,m=50,64; pr=spline([(0,2.62),(.02,2.5),(.05,2.3),(.085,2.1),(.115,1.93),(.135,1.86),(.2,1.835),(.32,1.80),(.42,1.77)],n); vs=[]
