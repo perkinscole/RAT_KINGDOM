@@ -19,7 +19,7 @@ export class Hud {
     for (const p of g.players) {
       const c = this.cards.get(p.i); if (!c) continue;
       c.rects.forEach((r, i) => r.setAttribute('width', Math.max(0, Math.min(1, p.hp - i)) * 24)); c.k.textContent = p.stats.kills; c.cd.style.width = (1 - p.heavyCd / 3) * 100 + '%'; c.c.classList.toggle('ready', p.heavyCd <= 0); c.c.classList.toggle('down', p.down);
-      c.st.textContent = p.dead ? (g.story ? 'Dead until a checkpoint' : 'Dead until next wave') : p.down ? (p.revive > 0.02 ? `Getting up ${Math.round(p.revive * 100)}%` : `Bleeding out ${Math.ceil(p.bleed)}`) : p.lost ? `${p.input.label} lost` : p.latched ? 'Dodge! Baby on board' : p.bow > 0 ? `Crossbow ${p.bow}` : p.big > 0 ? `Big sword ${Math.ceil(p.big)}` : p.fast > 0 ? `Ale ${Math.ceil(p.fast)}` : '';
+      c.st.textContent = p.dead ? (g.story ? 'Dead until a checkpoint' : 'Dead until next wave') : p.down ? (p.revive > 0.02 ? `Getting up ${Math.round(p.revive * 100)}%` : `Bleeding out ${Math.ceil(p.bleed)}`) : p.lost ? `${p.input.label} lost` : p.latched ? 'Dodge! Baby on board' : p.bow > 0 ? `${{ arrows: 'Arrows', spells: 'Spells' }[p.knight.ammo] || 'Crossbow'} ${p.bow}` : p.big > 0 ? `Big sword ${Math.ceil(p.big)}` : p.fast > 0 ? `Ale ${Math.ceil(p.fast)}` : '';
     }
     if (!g.story) $('wave').textContent = g.wave ? `Wave ${g.wave}` : ''; const left = g.rats.length + g.queue.length; if (!g.story) $('left').textContent = g.phase === 'fight' ? `${left} ${left === 1 ? 'rat' : 'rats'} left` : '';
     $('combo').textContent = g.combo >= 8 ? `${g.combo} kills in a row` : ''; $('combo').style.fontSize = `${Math.min(40, 20 + g.combo * 0.3)}px`;
@@ -47,8 +47,8 @@ export class Hud {
   toast(text, color = '#e9dfc6') { const t = el('toast'); t.textContent = text; t.style.color = color; $('toasts').append(t); while ($('toasts').children.length > 3) $('toasts').firstChild.remove(); setTimeout(() => t.remove(), 3200); }
   screen(name) { document.body.dataset.screen = name; }
   lobby(players) {
-    $('slots').innerHTML = '';
-    for (let i = 0; i < 4; i++) { const p = players.find((q) => q.i === i); const s = el('slot' + (p ? ' on' : ''), p ? `<b><i>‹</i>${p.info.name}<i>›</i></b><span>${p.input.label}</span>` : `<b>${ROSTER[i].name}</b><span>Free</span>`); if (p) s.style.setProperty('--c', p.info.css); $('slots').append(s); }
+    $('slots').innerHTML = ''; $('slots').classList.toggle('many', ROSTER.length > 4);
+    for (let i = 0; i < ROSTER.length; i++) { const p = players.find((q) => q.i === i); const s = el('slot' + (p ? ' on' : ''), p ? `<b><i>‹</i>${p.info.name}<i>›</i></b><span>${p.input.label}</span>` : `<b>${ROSTER[i].name}</b><span>Free</span>`); if (p) s.style.setProperty('--c', p.info.css); $('slots').append(s); }
     $('go').textContent = players.length ? 'Left and right change your knight. Enter or Start to fight' : 'Scan the code, click, or press any controller button to join';
   }
   over(g) {

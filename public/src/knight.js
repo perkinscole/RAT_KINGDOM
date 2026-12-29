@@ -1,4 +1,4 @@
-// Four knights. Cole's own models, from the art folder if they are there so new versions show up at once,
+// The knights. Cole's own models, from the art folder if they are there so new versions show up at once,
 // or else the copies in assets/knights. If one will not load, it is the public-domain Quaternius mannequin wearing armour modelled here.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -9,7 +9,14 @@ export const ROSTER = [
   { name: 'Scotard', color: '#2a5fc4', css: '#6aa5ff', helm: 'horned' },
   { name: 'Colewyn', color: '#3b9440', css: '#6fdc74', helm: 'bucket' },
   { name: 'Blaecwyn', color: '#d3a21c', css: '#ffd451', helm: 'pot' },
+  // Only in the game when their model is found.
+  { name: 'Samanthild', color: '#a23465', css: '#ff8fc4', extra: true },
+  { name: 'Gracia', color: '#2a8f8a', css: '#5fe3d6', extra: true },
+  { name: 'Hayleigh', color: '#ef7744', css: '#ffa25e', extra: true },
+  { name: 'Kerrinwald', color: '#815bc5', css: '#c79bff', extra: true },
 ];
+// The poleaxe has its own three strikes: the clip, and how far through it the blow lands.
+const POLE = { A: ['Poleaxe_Thrust', 0.42], B: ['Poleaxe_Sweep', 0.4], C: ['Poleaxe_Chop', 0.5], H: ['Poleaxe_Sweep', 0.4] };
 
 // One model per knight, any of which may be missing. Each needs the clips the game plays and a node called Weapon.
 const models = [], MOVES = ['Sword_Idle', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Roll', 'Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C', 'Hit_Chest', 'Death01', 'LayToIdle', 'Dance_Loop'];
@@ -18,6 +25,7 @@ export async function loadKnights() {
     try { const get = (dir) => new GLTFLoader().loadAsync(`${dir}/${name}.glb`), m = await get('/art/Characters/Web%20Characters/models').catch(() => get('assets/knights')), missing = MOVES.filter((c) => !m.animations.some((a) => a.name === c)); if (missing.length || !m.scene.getObjectByName('Weapon')) throw new Error(`it lacks ${missing.join(', ') || 'a Weapon'}`); models[i] = m; }
     catch (e) { console.info(`No model for ${name}, using the built-in knight.`, e.message || ''); }
   }));
+  for (let i = ROSTER.length; i--;) if (ROSTER[i].extra && !models[i]) { ROSTER.splice(i, 1); models.splice(i, 1); }
 }
 
 function crest(color, i) {
@@ -83,8 +91,24 @@ export class Knight extends Body {
     const face = new THREE.MeshStandardMaterial({ map: crest(this.info.color, this.i), roughness: 0.7 }); this.bloody(face);
     this.tpose(true); put('lowerarm_l', sg, face, 0.63, 1.44, -0.0, 0, 0, H); this.tpose(false);
   }
-  // Swaps the blade for a crossbow, held in the same hand, and back.
+  // Samanthild rests with a drawn bow and Kerrinwald with a spell, once they have something to shoot.
+  play(name, o) {
+    if (name === 'Sword_Idle') { const c = this.clips; if (c.Bow_Shoot) name = this.loaded ? 'Bow_Aim_Neutral' : 'Idle_Loop'; else if (c.Spell_Simple_Shoot) name = this.loaded ? 'Spell_Simple_Idle_Loop' : 'Idle_Loop'; else if (c.Poleaxe_Guard_Loop && !this.bow?.visible) name = 'Poleaxe_Guard_Loop'; }
+    super.play(name, o);
+  }
+  // kind: which strike. Falls back to the sword clip and speed it is given, but always lands on the same beat.
+  swing(kind, clip, speed, { dur, hit }) {
+    const m = this.clips.Poleaxe_Thrust && POLE[kind]; if (!m) { this.play(clip, { once: true, speed, fade: 0.05, restart: true }); return; }
+    const d = this.clips[m[0]].duration, v = d / dur; this.play(m[0], { once: true, speed: v, from: Math.max(0, d * m[1] - v * hit), fade: 0.045, restart: true });
+  }
+  get ammo() { return this.clips.Bow_Shoot ? 'arrows' : this.clips.Spell_Simple_Shoot ? 'spells' : 'bolts'; }
+  shoot() {
+    const c = this.clips; if (c.Bow_Shoot) this.play('Bow_Shoot', { once: true, speed: 2, from: 0.035, fade: 0.035, restart: true }); else if (c.Spell_Simple_Shoot) this.play('Spell_Simple_Shoot', { once: true, speed: 1.55, from: 0.018, fade: 0.035, restart: true });
+    else this.play('Sword_Regular_A', { once: true, speed: 0.55, from: 0.28, fade: 0.05, restart: true });
+  }
+  // Swaps the blade for a crossbow, held in the same hand, and back. Bows and spells need no swapping.
   wield(bow) {
+    if (this.clips.Bow_Shoot || this.clips.Spell_Simple_Shoot) { this.loaded = bow; return; }
     if (bow === !!this.bow?.visible) return; if (!this.bow) this.bow = this.makeBow(); this.bow.visible = bow; this.sword.visible = !bow;
   }
   makeBow() {

@@ -72,7 +72,7 @@ export class Keep {
     for (const [x, z, s] of [[89.5, 6.7, 1.1], [90.8, 7, 1], [121, 6.8, 1.2]]) put(x, z, R(), (k) => { crate(k, 0, 0, 0, s, 0); seal(k, 0, s * 0.55, s * 0.53, 1.1); for (let i = 0; i < 9; i++) k.box(0.5, 0.03, 0.05, '#b79a4c', (R() - 0.5) * 2.4, 0.03, 0.8 + R() * 0.5, 0, R() * 3, 0); });
     // Eyes in the dark, watching.
     for (let i = 0; i < 26; i++) { const x = 84 + R() * 38, y = R() < 0.5 ? 0.35 + R() * 0.6 : 6.9 + R() * 0.2; for (const s of [-1, 1]) near(x).glow.box(0.07, 0.06, 0.05, '#ffcf4a', x + s * 0.09, y, y > 3 ? -9.2 : -8.9); }
-    this.bowls = BOWLS.map((b) => { const m = brazier(b.x, b.z); scene.add(m); solid(b.x, b.z, 0.45); const f = { x: b.x, z: b.z, y: 1.25, s: 1.35, off: true }; this.fires.push(f); return { ...b, fire: f, lit: false, heat: 0 }; }); this.torches = [0, 1, 2, 3].map(() => { const f = { x: 0, z: 0, y: 1.9, s: 0.6, lz: 0.4, off: true }; this.fires.push(f); return f; });
+    this.bowls = BOWLS.map((b) => { const m = brazier(b.x, b.z); scene.add(m); solid(b.x, b.z, 0.45); const f = { x: b.x, z: b.z, y: 1.25, s: 1.35, off: true }; this.fires.push(f); return { ...b, fire: f, lit: false, heat: 0 }; }); this.torches = Array.from({ length: 8 }, () => { const f = { x: 0, z: 0, y: 1.9, s: 0.6, lz: 0.4, off: true }; this.fires.push(f); return f; });
 
     // --- the throne room ---
     wall(125, STUDY.x - 3.2, -9.9, 8); wall(STUDY.x + 3.2, 182, -9.9, 8); near(168).k.box(6.6, 3, 1.2, STONE, STUDY.x, 6.5, -9.9);

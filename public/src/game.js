@@ -1,7 +1,8 @@
 // The rules: knights, rats, townspeople, waves, pickups, and who hits whom.
 import * as THREE from 'three';
 import { rand, pick, clamp, damp, turn, wrap } from './util.js';
-import { Knight } from './knight.js';
+import { Knight, ROSTER } from './knight.js';
+import { place } from './lobby.js';
 import { Folk, nextName } from './folk.js';
 
 // hp and damage are in hearts and light sword hits.
@@ -46,21 +47,21 @@ export class Game {
 
   // ---------- players ----------
   addPlayer(input, want) {
-    const i = [want, 0, 1, 2, 3].find((n) => n >= 0 && n < 4 && !this.players.some((p) => p.i === n)); if (i === undefined) return null;
+    const i = [want, ...ROSTER.keys()].find((n) => n >= 0 && n < ROSTER.length && !this.players.some((p) => p.i === n)); if (i === undefined) return null;
     const knight = new Knight(i, this.scene), ring = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color: knight.info.css, transparent: true, opacity: 0.75, depthWrite: false })); ring.position.y = 0.03; ring.renderOrder = 2; this.scene.add(ring);
     const p = { i, n: this.joined = (this.joined || 0) + 1, input, knight, ring, info: knight.info, ...this.spot(i), vx: 0, vz: 0, yaw: 0, kbx: 0, kbz: 0, stats: { saved: 0, kills: 0, hurt: 0, revives: 0, downs: 0, cheese: 0, latched: 0 } };
     this.freshen(p); this.players.push(p); this.players.sort((a, b) => a.i - b.i); this.hud.roster(this.players); return p;
   }
-  // The next knight along that no person is using. Bots give theirs up. If people hold all four, two of them trade.
+  // The next knight along that no person is using. Bots give theirs up. If people hold them all, two of them trade.
   choose(p, step) {
-    const by = (n) => this.players.find((q) => q.i === n), ring = [1, 2, 3].map((k) => (((p.i + step * k) % 4) + 4) % 4), i = ring.find((n) => !by(n) || by(n).input.kind === 'bot') ?? ring[0], other = by(i), was = p.i;
+    const by = (n) => this.players.find((q) => q.i === n), N = ROSTER.length, ring = Array.from({ length: N - 1 }, (_, k) => (((p.i + step * (k + 1)) % N) + N) % N), i = ring.find((n) => !by(n) || by(n).input.kind === 'bot') ?? ring[0], other = by(i), was = p.i;
     this.become(p, i); if (other) this.become(other, was); this.players.sort((a, b) => a.i - b.i); this.hud.roster(this.players); return other;
   }
   become(p, i) {
     const old = p.knight, k = p.knight = new Knight(i, this.scene); p.i = i; p.info = k.info; p.ring.material.color.set(k.info.css); k.blood.value = old.blood.value; old.remove(); if (p.down) k.play('Death01', { once: true, fade: 0 }); this.poseKnight(p, 0);
   }
   // Where knight i stands: in line at the start, or beside a friend if the fight is on.
-  spot(i) { const q = this.phase !== 'idle' && this.players.find((p) => !p.dead); if (q) return { x: q.x + rand(-1, 1), z: q.z + rand(0.5, 1) }; const s = this.level.start; return { x: s.x + (i - 1.5) * 2, z: s.z }; }
+  spot(i) { const q = this.phase !== 'idle' && this.players.find((p) => !p.dead); if (q) return { x: q.x + rand(-1, 1), z: q.z + rand(0.5, 1) }; const s = this.level.start; return { x: s.x + place(i), z: s.z }; }
   setLevel(level) { this.clearField(); this.level = level; }
   removePlayer(p) { this.unlatch(p); p.knight.remove(); p.ring.removeFromParent(); this.players = this.players.filter((q) => q !== p); this.hud.roster(this.players); if (this.phase !== 'idle') this.checkOver(); }
   freshen(p) { Object.assign(p, { hp: MAX_HP, maxHp: MAX_HP, down: false, dead: false, bleed: 0, revive: 0, act: null, combo: 0, comboT: 0, heavyCd: 0, dodgeCd: 0, inv: 1.5, latched: 0, fast: 0, big: 0, bow: 0, feet: 0, step: 0, stag: 0 }); p.knight.play('Sword_Idle'); p.knight.blood.value = 0; }
@@ -81,7 +82,7 @@ export class Game {
     if (p.down) { this.updateDown(p, dt); this.poseKnight(p, dt); return; }
     // Movement is in screen directions: the camera never turns.
     let mx = inp.mx, mz = inp.mz; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
-    if (p.input.kind === 'bot' && (mx || mz)) [mx, mz] = this.steer(p, mx, mz, 0.4, p.i - 1.5);
+    if (p.input.kind === 'bot' && (mx || mz)) [mx, mz] = this.steer(p, mx, mz, 0.4, p.i % 4 - 1.5);
     if (p.fast > 0) { const w = Math.sin(this.time * 5) * 0.25; [mx, mz] = [mx - mz * w, mz + mx * w]; } // it is strong ale
     if (inp.mouseAim) { const a = this.mouseGround(); if (a) inp.aim = Math.atan2(a.x - p.x, a.z - p.z); }
     if (inp.dodge && p.dodgeCd <= 0 && (!p.act || p.act.t > 0.12)) this.dodge(p, mx, mz);
@@ -129,18 +130,18 @@ export class Game {
     // Gentle aim help: lean towards the nearest rat already roughly in front.
     if (kind !== 'H') { let b = null, bs = 1e9; for (const r of this.rats) { const d = Math.hypot(r.x - p.x, r.z - p.z), da = Math.abs(wrap(Math.atan2(r.x - p.x, r.z - p.z) - yaw)); if (d < 3.4 && da < (inp.aim == null ? 1.2 : 0.5) && d + da * 1.5 < bs) { bs = d + da * 1.5; b = r; } } if (b) yaw = Math.atan2(b.x - p.x, b.z - p.z); }
     const S = { A: ['Sword_Regular_A', 1.35, 0.32, 0.11], B: ['Sword_Regular_B', 1.5, 0.35, 0.13], C: ['Sword_Regular_C', 2.3, 0.56, 0.27], H: ['Sword_Regular_B', 0.9, 0.72, 0.2] }[kind];
-    p.act = { kind, yaw, t: 0, dur: S[2], hit: S[3] }; p.knight.play(S[0], { once: true, speed: S[1], fade: 0.05, restart: true });
+    p.act = { kind, yaw, t: 0, dur: S[2], hit: S[3] }; p.knight.swing(kind, S[0], S[1], p.act);
     if (kind === 'H') p.heavyCd = 3; const push = kind === 'H' ? 0 : 2.4; p.kbx += Math.sin(yaw) * push; p.kbz += Math.cos(yaw) * push;
   }
   // A crossbow bolt goes through up to three rats. Heavy attack is still the blade.
   aimBow(p, inp, yaw) {
     const loose = inp.aim == null ? 0.7 : 0.16; let b = null, bs = 1e9; const see = (o) => { const d = Math.hypot(o.x - p.x, o.z - p.z), da = Math.abs(wrap(Math.atan2(o.x - p.x, o.z - p.z) - yaw)), s = d * 0.12 + da * 5; if (d < 17 && (da < loose || d < 2) && s < bs) { bs = s; b = o; } };
     for (const r of this.rats) if (!r.away && r.state !== 'spawn') see(r); for (const o of this.level.breakables || []) if (!o.broken) see(o); if (b) yaw = Math.atan2(b.x - p.x, b.z - p.z);
-    p.act = { kind: 'X', yaw, t: 0, dur: 0.36, hit: 0.07 }; p.knight.play('Sword_Regular_A', { once: true, speed: 0.55, from: 0.28, fade: 0.05, restart: true });
+    p.act = { kind: 'X', yaw, t: 0, dur: 0.36, hit: 0.07 }; p.knight.shoot();
   }
   shoot(p, a) {
-    p.bow--; const dx = Math.sin(a.yaw), dz = Math.cos(a.yaw), mesh = this.models.bolt.clone(); mesh.rotation.y = a.yaw; this.scene.add(mesh); this.bolts.push({ x: p.x + dx * 0.3, z: p.z + dz * 0.3, dx, dz, t: 0, mesh, p, hits: new Set() });
-    p.kbx -= dx * 2; p.kbz -= dz * 2; this.shake = Math.min(1, this.shake + 0.12); this.sound.twang(p.x); p.input.rumble(0.5, 80); if (p.bow <= 0) this.hud.toast(`${p.info.name} is out of bolts`, p.info.css);
+    p.bow--; const dx = Math.sin(a.yaw), dz = Math.cos(a.yaw), mesh = p.knight.ammo === 'spells' ? new THREE.Mesh(this.sparkGeo ??= new THREE.OctahedronGeometry(0.2).scale(0.8, 0.8, 2), this.sparkMat ??= new THREE.MeshBasicMaterial({ color: 0xc79bff })) : this.models.bolt.clone(); mesh.rotation.y = a.yaw; this.scene.add(mesh); this.bolts.push({ x: p.x + dx * 0.3, z: p.z + dz * 0.3, dx, dz, t: 0, mesh, p, hits: new Set() });
+    p.kbx -= dx * 2; p.kbz -= dz * 2; this.shake = Math.min(1, this.shake + 0.12); this.sound.twang(p.x); p.input.rumble(0.5, 80); if (p.bow <= 0) this.hud.toast(`${p.info.name} is out of ${p.knight.ammo}`, p.info.css);
   }
   updateBolts(dt) {
     for (const b of this.bolts) {
@@ -175,7 +176,7 @@ export class Game {
   hurtPlayer(p, dmg, dx, dz, force = 5) {
     if (p.down || p.inv > 0) return false;
     p.hp -= dmg; p.stats.hurt += dmg; p.inv = 0.75; p.stag = 0.18; p.act = null; p.kbx += dx * force; p.kbz += dz * force; p.knight.flash.value = 1; p.knight.play('Hit_Chest', { once: true, restart: true, fade: 0.04 });
-    this.gore.spray(p.x, 1.1, p.z, dx, dz, 12, 4); this.shake = Math.min(1, this.shake + 0.35); this.sound.play('hurt', { vol: 0.6, rate: 1 + (p.i - 1.5) * 0.08, x: p.x }); this.hud.hit(p); p.input.rumble(0.7, 160); this.combo = 0;
+    this.gore.spray(p.x, 1.1, p.z, dx, dz, 12, 4); this.shake = Math.min(1, this.shake + 0.35); this.sound.play('hurt', { vol: 0.6, rate: 1 + (p.i % 4 - 1.5) * 0.08, x: p.x }); this.hud.hit(p); p.input.rumble(0.7, 160); this.combo = 0;
     if (p.hp <= 0) this.downPlayer(p); return true;
   }
   downPlayer(p) {
@@ -335,7 +336,7 @@ export class Game {
     if (c.kind === 'cheese') { if (p.hp >= p.maxHp) return; p.hp = Math.min(p.maxHp, p.hp + 2); p.stats.cheese++; this.sound.munch(); this.hud.toast(pick(['Found cheese on the floor. Ate it.', 'Five second rule.', 'Tastes like victory. And rat.']), p.info.css); }
     if (c.kind === 'leg') { if (p.hp >= p.maxHp) return; p.hp = Math.min(p.maxHp, p.hp + 1); this.sound.munch(); this.hud.toast('Fresh chicken. Extremely fresh.', p.info.css); }
     if (c.kind === 'ale') { p.fast = 10; this.sound.munch(); this.hud.toast(`${p.info.name} drank the questionable ale`, p.info.css); }
-    if (c.kind === 'bow') { p.bow = 14; p.big = 0; this.sound.ding(); this.hud.toast(`${p.info.name} found a crossbow. Attack to shoot.`, p.info.css); }
+    if (c.kind === 'bow') { p.bow = 14; p.big = 0; this.sound.ding(); this.hud.toast(`${p.info.name} found ${{ arrows: 'arrows', spells: 'a spell' }[p.knight.ammo] || 'a crossbow'}. Attack to shoot.`, p.info.css); }
     if (c.kind === 'sword') { p.big = 10; p.bow = 0; this.sound.ding(); this.hud.toast(`${p.info.name} is compensating for something`, p.info.css); }
     c.gone = true; c.mesh.removeFromParent(); this.pickups = this.pickups.filter((q) => !q.gone);
   }

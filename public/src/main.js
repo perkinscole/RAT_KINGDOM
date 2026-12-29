@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as knights from './knight.js';
+import { place } from './lobby.js';
 import { Input, Bot } from './input.js';
 import { loadRats } from './rats.js';
 import { loadBodies } from './body.js';
@@ -56,16 +57,16 @@ function pickKnights(sides) {
   for (const [d, step] of sides) {
     const of = (q) => game.players.find((p) => p.input === q), p = of(d) || (d.kind === 'keys' && of(input.keyboards[1 - d.n])); if (!p) continue;
     const other = game.choose(p, step); for (const q of [p, other]) if (q && q.input.kind !== 'bot') localStorage['ratKnight_' + q.input.id] = q.i;
-    sound.play('miss'); if (other && other.input.kind !== 'bot') hud.toast(`${p.info.name} and ${other.info.name} traded places`); if (mode === 'lobby') { for (const q of [p, other]) if (q) q.x = (q.i - 1.5) * 2; hud.lobby(game.players); }
+    sound.play('miss'); if (other && other.input.kind !== 'bot') hud.toast(`${p.info.name} and ${other.info.name} traded places`); if (mode === 'lobby') { for (const q of [p, other]) if (q) q.x = place(q.i); hud.lobby(game.players); }
   }
 }
 // In the lobby, the knights nobody has picked wait in the dark.
 const spare = [];
 function spares(dt) {
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < knights.ROSTER.length; i++) {
     const want = mode === 'lobby' && !game.players.some((p) => p.i === i); if (!want && !spare[i]) continue;
-    const k = spare[i] ??= (() => { const s = new knights.Knight(i, scene); s.root.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) m.color?.multiplyScalar(0.16); }); s.root.position.set((i - 1.5) * 2, 0, 3.6); return s; })();
-    k.root.visible = want; if (want) { k.play('Sword_Idle'); k.update(dt); }
+    const k = spare[i] ??= (() => { const s = new knights.Knight(i, scene); s.root.traverse((o) => { if (o.isMesh) for (const m of [o.material].flat()) m.color?.multiplyScalar(0.16); }); return s; })();
+    k.root.visible = want; if (want) { k.root.position.set(place(i), 0, 3.6); k.play('Sword_Idle'); k.update(dt); }
   }
 }
 function endVideo() { if (mode !== 'video') return; video.pause(); go('lobby'); }
@@ -101,7 +102,7 @@ function frame(dt, t) {
   } else if (mode === 'over') { overT += dt; if (overT > 1 && startEdge) { const next = game.phase === 'won' && KINDS[KINDS.indexOf(kind) + 1]; if (next && next !== 'horde') setKind(next); begin(game.phase === 'over'); } else if (overT > 1 && input.hit('Escape')) { gore.reset(); toLobby(); } }
   if (!paused) {
     if (mode === 'play' || mode === 'over') { if (spare.some((k) => k?.root.visible)) spares(0); game.update(dt); }
-    else { game.time = t; for (const p of game.players) { p.x = damp(p.x, (p.i - 1.5) * 2, 6, dt); p.z = 3.6; p.yaw = 0; p.inv = 0; p.vx = p.vz = 0; p.knight.play(Math.floor(t / 4 + p.i) % 5 === 0 ? 'Dance_Loop' : 'Sword_Idle', { fade: 0.3 }); game.poseKnight(p, dt); } spares(dt); gore.update(dt); game.draw(); }
+    else { game.time = t; for (const p of game.players) { p.x = damp(p.x, place(p.i), 6, dt); p.z = 3.6; p.yaw = 0; p.inv = 0; p.vx = p.vz = 0; p.knight.play(Math.floor(t / 4 + p.i) % 5 === 0 ? 'Dance_Loop' : 'Sword_Idle', { fade: 0.3 }); game.poseKnight(p, dt); } spares(dt); gore.update(dt); game.draw(); }
     world.update(dt, game, cam.x, cam.z);
   }
   document.body.toggleAttribute('data-scene', mode === 'play' && !!game.story?.focus); phones.update(game, mode, paused, kindName(kind));

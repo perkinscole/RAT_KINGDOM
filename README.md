@@ -26,6 +26,8 @@ You need [Node.js](https://nodejs.org) 18 or newer. There is nothing else to ins
 
 `Enter` or Start begins. In the lobby, left and right choose your knight, up and down change the mode (phones have buttons for both), `B` adds a bot and `Backspace` removes the last player. `Esc` pauses, and you can change knight there too. `M` mutes.
 
+There are eight knights to choose from. Hayleigh fights with a poleaxe. When Samanthild or Kerrinwald picks up a crossbow, they shoot arrows or spells instead.
+
 Stand next to a fallen knight to revive them. Dodge to shake off babies. Hit a red keg, then leave.
 
 ## Phones as controllers
@@ -45,7 +47,7 @@ The rat models, music and creature sounds are **not in this repository**, becaus
 
 The voices in `public/assets/voices` are placeholders made with [Kokoro](https://github.com/hexgrad/kokoro), an open speech model (Apache 2.0). After changing dialogue, run `tools/voices.py` to record the new lines. A line with no recording still shows as text.
 
-Included here: Cole's four knight models in `public/assets/knights`, on the Quaternius rig and motions (CC0), `public/assets/knight.glb`, cut down from the [Quaternius](https://quaternius.com) Universal Animation Library (CC0), and [three.js](https://threejs.org) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (both MIT). Everything else you see, including the armour, town and gore, is made in code.
+Included here: Cole's eight knight models in `public/assets/knights`, on the Quaternius rig and motions (CC0), `public/assets/knight.glb`, cut down from the [Quaternius](https://quaternius.com) Universal Animation Library (CC0), and [three.js](https://threejs.org) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (both MIT). Everything else you see, including the armour, town and gore, is made in code.
 
 ## Code
 
@@ -54,6 +56,7 @@ Included here: Cole's four knight models in `public/assets/knights`, on the Quat
 | `game.js` | Rules: knights, rats, townspeople, waves, pickups. Tune the `RATS` table to change difficulty |
 | `rats.js` | Draws the horde, and cuts rats in half |
 | `sculpt.js` | The big rats, made entirely in code: the brute, the Dinner Bell and the Lord Mayor |
+| `lobby.js` | Where the knights stand while people choose one |
 | `ratking.js` | The Rat King, who stands like a man, so he uses the knights' skeleton. He turns up at the end of chapter three and is the last boss of chapter four |
 | `gore.js` | Blood, body parts, stains, lens splatter |
 | `story.js` | Runs story mode: checkpoints, speech, followers, and the words the chapter scripts are written in |
