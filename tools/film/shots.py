@@ -150,7 +150,7 @@ def _(F,T0):
     for i,(k,x,z,when) in enumerate([('farmer',-1.6,-4.4,.9),('smith',1.3,-3.4,1.55),('baker',.1,-7.6,.55),('widow',-2.7,-9.6,2.0),('goodwife',2.6,-8.4,1.2),('farmer',.9,-12,1.8),('goodwife',-1.2,-13,.7)]):
         yaw=.15*(-1)**i; sp=1.05*(1-ease(when-.25,when+.2,t)); co=ease(when-.8,when-.1,t); L={**LOOKS[k],'sick':.55,'seed':i+30}; 
         if i>4: L['cloth']='#4a5560'
-        def cough(s,when=when,co=co): s.rot('spine_02',[1.,0,0],-.35*co*(1+.3*np.sin(t*22))); s.rot('neck_01',[1.,0,0],-.2*co)
+        def cough(s,when=when,co=co,turn=(2.5,-2.1,1.9,-2.3,2.2,-1.8,2.0)[i]): s.yaw[:]=s.yaw+turn*ease(when-.15,when+.75,t); s.rot('spine_02',[1.,0,0],-.35*co*(1+.3*np.sin(t*22))); s.rot('neck_01',[1.,0,0],-.2*co)
         hum('v%d'%i,L,x,z,yaw,[(0,'Walk_Loop',.8*(.9+.03*i),i*.13,.1,True),(when,'Death01',1.05,0,.22,False)],F,sp,seed=i,pre=cough,mood=dict(fear=.4+co*.8,jaw=co*.8,close=ease(when+1.,when+1.5,t)*.9),look=G(x*.6,.9,3),k=1-ease(when,when+.4,t))
     cr=Crowd(F,'run',7,.3,3.4,26000); cr.stream(95,F,lambda w,i:[np.sin(i*12.9)*4.1+np.sin(w*9+i)*.4,0,-46+w*56],56/3.4/3.4*1.,.05,12.,(.7,1.05)); fires(D,cam,F); townsky(); sun((-8,26,-16),1.5,(.68,.78,1)); light('AREA',G(-3.4,4.4,3),G(0,1.,-5),900,(1,.74,.48),1.8); light('AREA',G(3,7,-16),G(0,1,-5),900,(.45,.62,1),2.5); lens((.045,.055,.085),9,80,.9,.4,.42,((.9,.96,1.1),(1.06,1.,.93)))
 def deadarea(i,r):
