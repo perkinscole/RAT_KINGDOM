@@ -5,7 +5,7 @@ const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) =
 // The id lets a phone that went to sleep come back as the same knight.
 let id; try { id = localStorage.ratPhone ||= newId(); } catch { id = newId(); }
 
-const s = { x: 0, y: 0, a: 0, h: 0, an: 0, hn: 0, dn: 0, sn: 0, mn: 0, cn: 0 };
+const s = { x: 0, y: 0, a: 0, h: 0, b: 0, an: 0, hn: 0, dn: 0, bn: 0, sn: 0, mn: 0, cn: 0 };
 let ws, dirty = false, lastSent = 0, stopped = false, retry = 0, me = null;
 
 const WORDS = {
@@ -63,7 +63,7 @@ $('mode').addEventListener('click', () => { s.mn++; send(); });
 for (const [b, d] of [['prev', -1], ['next', 1]]) $(b).addEventListener('click', () => { s.cn += d; send(); });
 $('start').addEventListener('click', () => { s.sn++; send(); });
 $('again').addEventListener('click', () => { message('Connecting'); connect(); });
-function release() { letGo(); s.a = s.h = 0; document.querySelectorAll('.on').forEach((b) => b.classList.remove('on')); }
+function release() { letGo(); s.a = s.h = s.b = 0; document.querySelectorAll('.on').forEach((b) => b.classList.remove('on')); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { release(); send(); } else if (!stopped && ws.readyState > 1) connect(); });
 for (const t of ['contextmenu', 'touchmove', 'gesturestart', 'dblclick']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
 if (document.documentElement.requestFullscreen) { $('full').hidden = false; $('full').addEventListener('click', () => document.documentElement.requestFullscreen().then(() => screen.orientation?.lock?.('landscape')).catch(() => {})); document.addEventListener('fullscreenchange', () => { $('full').hidden = !!document.fullscreenElement; }); }

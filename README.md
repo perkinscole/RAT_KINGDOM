@@ -17,12 +17,14 @@ You need [Node.js](https://nodejs.org) 18 or newer. There is nothing else to ins
 - **Mac:** double-click `Play.command`.
 - **Anything else:** run `npm start` in this folder.
 
-| | Move | Attack | Spin | Dodge |
-|---|---|---|---|---|
-| Controller | Left stick | X or R2 | Y or R1 | A or B |
-| Phone | Left thumb | Attack | Spin | Dodge |
-| Keyboard + mouse | WASD | Left click or J | Right click or K | Space |
-| Second keyboard player | Arrows | `,` | `.` | `/` |
+| | Move | Attack | Block | Spin | Dodge |
+|---|---|---|---|---|---|
+| Controller | Left stick | X or R2 | L1 or L2 | Y or R1 | A or B |
+| Phone | Left thumb | Attack | Block | Spin | Dodge |
+| Keyboard + mouse | W A S D | Left click or J | Left Shift or L | Right click or K | Space |
+| Second keyboard player | Arrows | `,` | Right Shift or ' | `.` | `/` |
+
+Tap attack for quick hits. Hold it to charge a power attack, and let go to land it: it flattens small rats and staggers brutes. Hold block to face the nearest danger and stop bites. Each one wears the block down (it turns red), and when it is gone your knight is left open for a moment. A block raised at the last instant costs nothing and stuns the rat.
 
 `Enter` or Start begins. In the lobby, left and right choose your knight, up and down change the mode (phones have buttons for both), `B` adds a bot and `Backspace` removes the last player. `Esc` pauses, and you can change knight there too. `M` mutes.
 
@@ -66,4 +68,5 @@ Included here: Cole's eight knight models in `public/assets/knights`, on the Qua
 | `world.js` | Lights, building parts, and the town square |
 | `input.js` | Controllers, keyboard, bots |
 | `phones.js` | The QR code, and messages from phones. The other end is `public/phone.js`, and `relay.js` sits between them |
+| `movie.js` | The opening movie: 17 shots built from the game's own knights, rats and houses, timed to the sound of the original teaser. Skipped if the teaser is not in the art folder |
 | `audio.js`, `hud.js`, `main.js` | Sound, on-screen display, startup and menus |

@@ -101,6 +101,17 @@ export class Knight extends Body {
     const m = this.clips.Poleaxe_Thrust && POLE[kind]; if (!m) { this.play(clip, { once: true, speed, fade: 0.05, restart: true }); return; }
     const d = this.clips[m[0]].duration, v = d / dur; this.play(m[0], { once: true, speed: v, from: Math.max(0, d * m[1] - v * hit), fade: 0.045, restart: true });
   }
+  // Holding a pose while the legs walk or stand. Built from two clips the first time it is needed.
+  stance(kind, moving) {
+    const c = this.clips, name = `${kind}_${moving ? 'walk' : 'stand'}`;
+    if (!c[name]) {
+      const shield = !this.model.getObjectByName('Weapon') || this.model.getObjectByName('Shield'), want = kind === 'block' ? [['Poleaxe_Parry', 0.4], ...(shield ? [['Idle_Shield_Loop', 0.3]] : []), ['Sword_Block', 0.15]] : [['Poleaxe_Chop', 0.35], ['Sword_Regular_C', 0.42]];
+      const [arms, at] = want.find(([n]) => c[n]) || ['Sword_Idle', 0], legs = moving ? c.Walk_Loop || c.Jog_Fwd_Loop : c.Sword_Idle, low = (t) => /^(root|pelvis|thigh|calf|foot|ball)/i.test(t.name);
+      const held = c[arms].tracks.filter((t) => !low(t)).map((t) => new t.constructor(t.name, [0], [...t.createInterpolant(new Float32Array(t.getValueSize())).evaluate(at)]));
+      c[name] = new THREE.AnimationClip(name, legs.duration, [...legs.tracks.filter(low), ...held]);
+    }
+    this.play(name, { fade: 0.08, speed: moving ? 1.3 : 1 });
+  }
   get ammo() { return this.clips.Bow_Shoot ? 'arrows' : this.clips.Spell_Simple_Shoot ? 'spells' : 'bolts'; }
   shoot() {
     const c = this.clips; if (c.Bow_Shoot) this.play('Bow_Shoot', { once: true, speed: 2, from: 0.035, fade: 0.035, restart: true }); else if (c.Spell_Simple_Shoot) this.play('Spell_Simple_Shoot', { once: true, speed: 1.55, from: 0.018, fade: 0.035, restart: true });

@@ -11,6 +11,7 @@ import { chapter2 } from './chapter2.js';
 import { chapter3 } from './chapter3.js';
 import { chapter4 } from './chapter4.js';
 import { Story } from './story.js';
+import { Movie, WORDS } from './movie.js';
 import { Sound } from './audio.js';
 import { Game } from './game.js';
 import { Hud } from './hud.js';
@@ -69,7 +70,14 @@ function spares(dt) {
     k.root.visible = want; if (want) { k.root.position.set(place(i), 0, 3.6); k.play('Sword_Idle'); k.update(dt); }
   }
 }
-function endVideo() { if (mode !== 'video') return; video.pause(); go('lobby'); }
+// The opening movie is played live, in time with the sound of Cole's original teaser.
+let movie = null;
+function startMovie() { movie = world.use('movie', (g) => new Movie(g)); movie.begin(game, world, camera, renderer); game.setLevel(movie); go('video'); $('words').textContent = ''; video.currentTime = 0; video.play().catch(endVideo); }
+function playMovie(dt) {
+  movie.t += dt; if (!params.has('test') && Math.abs(movie.t - video.currentTime) > 0.1) movie.t = video.currentTime;
+  $('dim').style.opacity = movie.black; const now = WORDS.findLast(([at]) => movie.t >= at)?.[1] || ''; if ($('words').textContent !== now) $('words').textContent = now; $('video').classList.toggle('name', movie.t > 90.5);
+}
+function endVideo() { if (mode !== 'video') return; video.pause(); movie.end(); toSquare(); cam.x = cam.z = 0; go('lobby'); }
 game.onOver = () => { overT = 0; };
 video.addEventListener('ended', endVideo);
 
@@ -89,7 +97,7 @@ function frame(dt, t) {
   const menu = input.menu(), wants = input.joiners(), pushing = wants.some((d) => d.kind !== 'phone'), any = input.anyPress || tapped || (pushing && !frame.any); frame.any = pushing;
   if (input.anyPress) sound.unlock();
   if (input.hit('KeyM')) hud.toast(sound.toggle() ? 'Sound off' : 'Sound on');
-  if (mode === 'title' && any) { if (hasTeaser) { go('video'); video.currentTime = 0; video.play().catch(endVideo); } else go('lobby'); }
+  if (mode === 'title' && any) { if (hasTeaser) startMovie(); else go('lobby'); }
   else if (mode === 'video' && any) endVideo();
   else if (mode === 'lobby') {
     pickKnights(menu.sides); const turn = menu.mode + input.phonePick(); if (turn) setKind(KINDS[(KINDS.indexOf(kind) + turn + KINDS.length) % KINDS.length]);
@@ -102,11 +110,12 @@ function frame(dt, t) {
   } else if (mode === 'over') { overT += dt; if (overT > 1 && startEdge) { const next = game.phase === 'won' && KINDS[KINDS.indexOf(kind) + 1]; if (next && next !== 'horde') setKind(next); begin(game.phase === 'over'); } else if (overT > 1 && input.hit('Escape')) { gore.reset(); toLobby(); } }
   if (!paused) {
     if (mode === 'play' || mode === 'over') { if (spare.some((k) => k?.root.visible)) spares(0); game.update(dt); }
-    else { game.time = t; for (const p of game.players) { p.x = damp(p.x, place(p.i), 6, dt); p.z = 3.6; p.yaw = 0; p.inv = 0; p.vx = p.vz = 0; p.knight.play(Math.floor(t / 4 + p.i) % 5 === 0 ? 'Dance_Loop' : 'Sword_Idle', { fade: 0.3 }); game.poseKnight(p, dt); } spares(dt); gore.update(dt); game.draw(); }
-    world.update(dt, game, cam.x, cam.z);
+    else { game.time = t; for (const p of game.players) { if (mode === 'video') { p.knight.root.visible = p.ring.visible = false; continue; } p.x = damp(p.x, place(p.i), 6, dt); p.z = 3.6; p.yaw = 0; p.inv = 0; p.vx = p.vz = 0; p.knight.play(Math.floor(t / 4 + p.i) % 5 === 0 ? 'Dance_Loop' : 'Sword_Idle', { fade: 0.3 }); game.poseKnight(p, dt); } spares(dt); gore.update(dt); game.draw(); }
+    if (mode === 'video') playMovie(dt);
+    world.update(dt, game, mode === 'video' ? 0 : cam.x, mode === 'video' ? 0 : cam.z);
   }
   document.body.toggleAttribute('data-scene', mode === 'play' && !!game.story?.focus); phones.update(game, mode, paused, kindName(kind));
-  updateCamera(dt, t); camera.updateMatrixWorld(); hud.tags(game, camera); input.endFrame();
+  if (mode !== 'video') updateCamera(dt, t); camera.updateMatrixWorld(); hud.tags(game, camera); input.endFrame();
 }
 
 hud.screen('title'); go('title'); $('loading').hidden = true;
@@ -114,5 +123,5 @@ if (!hordes.real) hud.toast('Art folder not found: using stand-in rats.');
 let last = performance.now(), t = 0;
 const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; frame(dt, t); renderer.render(scene, camera); };
 // ?test hands the clock to a script, for automated checks.
-if (params.has('test')) window.rk = { THREE, hordes, scene, world, phones, game, gore, sound, input, Bot, join, begin, go, setKind, hud, cam, renderer, camera, step: (dt) => { t += dt; frame(dt, t); }, render: () => renderer.render(scene, camera), mode: () => mode };
+if (params.has('test')) window.rk = { startMovie, movie: () => movie, THREE, hordes, scene, world, phones, game, gore, sound, input, Bot, join, begin, go, setKind, hud, cam, renderer, camera, step: (dt) => { t += dt; frame(dt, t); }, render: () => renderer.render(scene, camera), mode: () => mode };
 else renderer.setAnimationLoop(loop);

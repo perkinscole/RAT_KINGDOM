@@ -56,6 +56,8 @@ export class Sound {
     else if (name === 'over') [392, 330, 262, 196].forEach((f, i) => this.tone(f, f * 0.97, 0.5, 0.25, 'triangle', i * 0.32));
   }
   twang(x = 0) { if (this.ctx?.state !== 'running') return; this.tone(190, 70, 0.16, 0.45, 'triangle'); this.hiss(2600, 700, 0.12, 0.3, 2, 'bandpass'); void x; }
+  // Steel on teeth. A perfectly timed block rings longer.
+  clang(x = 0, perfect = false) { if (this.ctx?.state !== 'running') return; for (const [f, v] of [[1240, 0.16], [1870, 0.1], [2790, 0.06]]) this.tone(f, f * 0.985, perfect ? 0.7 : 0.16, v, 'triangle'); this.hiss(5200, 1500, 0.07, 0.35, 1, 'bandpass'); void x; }
   boom() { if (this.ctx?.state !== 'running') return; this.tone(120, 28, 0.7, 0.9); this.hiss(2600, 80, 0.8, 0.8); }
   ding(up = true) { if (this.ctx?.state !== 'running') return; const f = up ? [523, 659, 784] : [440, 349]; f.forEach((q, i) => this.tone(q, q, 0.22, 0.14, 'triangle', i * 0.07)); }
   horn() { if (this.ctx?.state !== 'running') return; for (const f of [147, 220]) { this.tone(f, f * 1.01, 0.35, 0.13, 'sawtooth'); this.tone(f * 1.33, f * 1.33, 0.8, 0.13, 'sawtooth', 0.35); } }
