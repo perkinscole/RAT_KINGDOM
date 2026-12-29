@@ -43,3 +43,7 @@ body[data-won] #over { background: rgba(8, 8, 14, .78); }
 #lobby .qr { position: absolute; right: 26px; top: 22px; padding: 10px; } #lobby .qr canvas { width: min(204px, 20vh); height: min(204px, 20vh); } @media (max-height: 850px) { #lobby .qr b { font-size: 14px; } #lobby .qr span { font-size: 12px; } }
 /* When the camera moves in for a conversation, everything but the words gets out of the way. */
 body[data-scene] #cards, body[data-scene] #toasts, body[data-scene] #top, body[data-scene] #combo { opacity: 0; } body[data-scene] #say { bottom: 34px; }
+/* The link for friends on the internet. */
+.online { font: inherit; color: var(--ink); background: rgba(12, 11, 13, .86); border: 0; border-top: 3px solid #d1a23a; border-radius: 4px; padding: 12px 14px; width: 232px; display: flex; flex-direction: column; gap: 5px; pointer-events: auto; cursor: pointer; text-align: center; align-items: center; } .online:hover { background: rgba(40, 32, 20, .92); }
+.online b { font-size: 16px; line-height: 1.25; } .online span { font-size: 13px; opacity: .85; } #lobby .online { position: absolute; left: 26px; top: 22px; }
+body[data-screen=lobby] #toasts { top: 138px; }

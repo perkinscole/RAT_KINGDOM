@@ -1,6 +1,7 @@
 // The controller page. Sends the state of the pad whenever it changes, and once a second to stay alive.
 const $ = (id) => document.getElementById(id);
 const key = new URLSearchParams(location.search).get('k') || '';
+if (new URLSearchParams(location.search).has('over')) document.body.classList.add('over');
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join('');
 // The id lets a phone that went to sleep come back as the same knight.
 let id; try { id = localStorage.ratPhone ||= newId(); } catch { id = newId(); }
@@ -15,7 +16,7 @@ function message(text, again = false) { $('msg').hidden = !text; $('text').textC
 
 function connect() {
   clearTimeout(retry); stopped = false;
-  const w = ws = new WebSocket(`ws://${location.host}/ws/phone?k=${encodeURIComponent(key)}&id=${id}`);
+  const w = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/phone?k=${encodeURIComponent(key)}&id=${id}`);
   w.onopen = () => { if (w === ws) dirty = true; };
   w.onmessage = (e) => { if (w === ws) receive(JSON.parse(e.data)); };
   w.onclose = () => { if (w !== ws || stopped) return; release(); message('Lost the game. Trying again.'); retry = setTimeout(connect, 1200); };

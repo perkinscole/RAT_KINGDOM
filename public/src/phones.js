@@ -3,22 +3,24 @@ import qrcode from '/vendor/qrcode.js';
 import { PhonePad } from './input.js';
 
 export class Phones {
-  constructor(input) {
-    this.input = input; this.urls = []; this.pick = 0; this.boxes = [...document.querySelectorAll('.qr')];
+  constructor(input, online) {
+    this.input = input; this.online = online; this.urls = []; this.pick = 0; this.boxes = [...document.querySelectorAll('.qr')];
     // More than one network: clicking the code tries the next one.
     for (const b of this.boxes) { b.addEventListener('mousedown', (e) => e.stopPropagation()); b.addEventListener('click', () => { b.blur(); this.pick++; this.drawCode(); }); }
     this.connect();
   }
   connect() {
-    const ws = this.ws = new WebSocket(`ws://${location.host}/ws/host`);
+    const ws = this.ws = new WebSocket(`ws://${location.host}/ws/host`); if (this.online) this.online.send = (m) => { if (this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); };
     ws.onmessage = (e) => {
       const m = JSON.parse(e.data), { phones } = this.input;
       if (m.t === 'info') { this.urls = m.urls; this.drawCode(); }
+      if (m.t === 'online') this.online?.status(m);
+      if (m.t === 'friend') this.online?.hear(m.id, m.m);
       if (m.t === 'join') { const p = phones.get(m.id); if (p) p.rejoin(); else phones.set(m.id, new PhonePad(m.id, (msg) => { if (ws.readyState === 1 || this.ws.readyState === 1) this.ws.send(JSON.stringify({ to: m.id, msg })); })); }
       if (m.t === 'left') { const p = phones.get(m.id); if (p) p.open = false; }
       if (m.t === 'in') phones.get(m.id)?.receive(m.m);
     };
-    ws.onclose = () => { this.urls = []; this.drawCode(); for (const p of this.input.phones.values()) p.open = false; setTimeout(() => this.connect(), 2000); };
+    ws.onclose = () => { this.urls = []; this.drawCode(); this.online?.status({ state: 'off' }); for (const p of this.input.phones.values()) if (!p.far) p.open = false; setTimeout(() => this.connect(), 2000); };
   }
   drawCode() {
     const n = this.urls.length, url = n ? this.urls[this.pick % n] : null;

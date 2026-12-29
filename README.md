@@ -1,6 +1,6 @@
 # Rat Kingdom
 
-Couch co-op rat slaughter for one to four knights on one screen. It runs in a browser from your own computer.
+Co-op rat slaughter for one to four knights, on one screen or over the internet. It runs in a browser from your own computer.
 
 - **Story, chapter one:** The Outskirts. Save the turnip farmers, guard a nervous carpenter, get people out of a burning barn, and beat the rat that stole the chapel bell.
 - **Story, chapter two:** The City. Fetch families from behind the red doors and walk them to your Order's hall, shut the drains, push a cart of cheese and gunpowder, and meet the Lord Mayor.
@@ -43,6 +43,23 @@ Scan the code in the lobby, or on the pause screen to join mid-fight. There is n
 
 Other devices on the Wi-Fi can open only the controller page, not the game or your art, and joining needs the code, which changes each time the game starts.
 
+## Friends on the internet
+
+Click **Play with friends online** in the lobby or on the pause screen, wait a few seconds, then click again to copy the link and send it. Friends open it in a browser with nothing to install. They see and hear your game live, and play with:
+
+- **Their phone as the controller,** by scanning the code shown on their own screen. Several people in one room can do this.
+- **Only a phone,** by opening the link on it. The game and the buttons are both on the phone.
+- **A keyboard and mouse, or controllers.** They press Space or a controller button to join.
+
+Four knights is still the limit, counting everyone, and up to four screens can watch. People at your place can play in all the usual ways at the same time.
+
+- Your computer runs the game and sends the picture, so keep the game window in front. Allow about 5 Mbit/s of upload for one friend, and 3.5 for each if there are more. A cable or strong Wi-Fi helps.
+- The link works until you close the game. Anyone who has it can join, so send it only to friends.
+- The first time, the game downloads Cloudflare's `cloudflared` program (about 20 MB) into `.helper` and checks it. It makes the link, using a free Cloudflare quick tunnel that has no uptime guarantee. The picture itself goes straight from your computer to your friend's.
+- Some work, school and mobile networks block that direct picture. Trying another network usually fixes it. If you have a TURN server, put it in `ICE_SERVERS` as JSON, in the form `RTCPeerConnection` takes.
+
+Friends can reach the viewing page and the phone controller, nothing else. The game files and the art folder stay on your computer.
+
 ## Art
 
 The rat models, music and creature sounds are **not in this repository**, because their licences do not allow sharing them or came without one. The game reads them from the folder that contains `Characters`: either the folder this one sits in, `./art`, or wherever `ART_DIR` points. Newer versions of the knights in `Characters/Web Characters/models` are used in place of the ones in `public/assets/knights`. Without the folder it uses stand-in small rats and made-up sounds. The big rats are made in code, so they always look right.
@@ -71,5 +88,6 @@ Included here: Cole's eight knight models in `public/assets/knights`, on the Qua
 | `world.js` | Lights, building parts, and the town square |
 | `input.js` | Controllers, keyboard, bots |
 | `phones.js` | The QR code, and messages from phones. The other end is `public/phone.js`, and `relay.js` sits between them |
+| `online.js`, `mirror.js` | Friends elsewhere: live video and sound, a sharp copy of the on-screen words, and their button presses. The other end is `public/friend.js`. In the main folder, `online.js` serves that page and `tunnel.js` makes the link |
 | `movie.js` | The opening movie: 17 shots built from the game's own knights, rats and houses, timed to the sound of the original teaser. Skipped if the teaser is not in the art folder. If a rendered `Opening_Movie.mp4` is next to the teaser, that is shown instead (`tools/film/shots.py` renders it, `tools/film/edit.py` cuts it together) |
 | `audio.js`, `hud.js`, `main.js` | Sound, on-screen display, startup and menus |
