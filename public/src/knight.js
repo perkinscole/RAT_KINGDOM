@@ -80,11 +80,10 @@ export class Knight extends Body {
     if (this.info.helm === 'pot') { put('Head', new THREE.SphereGeometry(0.17, 11, 7, 0, 6.3, 0, H), M.dark, 0, hy + 0.03, 0.01, 0, 0, 0, [1, 0.95, 1]); put('Head', cyl(0.185, 0.185, 0.035, 12), M.dark, 0, hy + 0.03, 0.01); put('Head', cyl(0.022, 0.018, 0.38, 6), M.wood, 0.02, hy + 0.05, -0.36, H + 0.12); put('Head', new THREE.TorusGeometry(0.11, 0.04, 6, 10), M.cloth, 0, hy - 0.16, 0.01, H); put('Head', new THREE.SphereGeometry(0.13, 10, 8), this.mat({ color: 0xc99a78, roughness: 0.8 }), 0, hy - 0.04, 0.012); for (const s of [-1, 1]) put('Head', new THREE.SphereGeometry(0.018, 6, 5), M.black, s * 0.048, hy - 0.03, 0.132); put('Head', box(0.13, 0.018, 0.02), M.leather, 0, hy + 0.005, 0.135, 0, 0, 0.12); }
     this.tpose(false);
     // sword and shield live in the hands
-    const sword = this.sword = new THREE.Group(), pan = this.info.helm === 'pot';
+    const sword = this.sword = new THREE.Group();
     const part = (geo, m, y, z = 0, s) => { const o = new THREE.Mesh(geo, m); o.position.set(0, y, z); if (s) o.scale.set(...s); o.castShadow = true; sword.add(o); return o; };
     part(cyl(0.022, 0.022, 0.24, 7), M.leather, 0); 
-    if (pan) { part(cyl(0.02, 0.02, 0.5, 7), M.dark, 0.35); const d = part(cyl(0.24, 0.2, 0.07, 14), M.dark, 0.78); d.rotation.z = H; } // fights with whatever was in the kitchen
-    else { part(new THREE.IcosahedronGeometry(0.04, 0), M.gold, -0.14); part(box(0.05, 0.045, 0.3), M.gold, 0.13); part(box(0.028, 0.92, 0.1), M.steel, 0.6); const tip = part(new THREE.ConeGeometry(0.071, 0.17, 4), M.steel, 1.145, 0, [0.28, 1, 1]); tip.rotation.y = H / 2; part(box(0.032, 0.75, 0.025), M.dark, 0.55); }
+    part(new THREE.IcosahedronGeometry(0.04, 0), M.gold, -0.14); part(box(0.05, 0.045, 0.3), M.gold, 0.13); part(box(0.028, 0.92, 0.1), M.steel, 0.6); const tip = part(new THREE.ConeGeometry(0.071, 0.17, 4), M.steel, 1.145, 0, [0.28, 1, 1]); tip.rotation.y = H / 2; part(box(0.032, 0.75, 0.025), M.dark, 0.55);
     sword.rotation.x = H; sword.position.set(0, 0.08, 0.02); this.model.getObjectByName('hand_r').add(sword);
     const sh = new THREE.Shape(); sh.moveTo(-0.24, 0.3); sh.lineTo(0.24, 0.3); sh.lineTo(0.24, 0); sh.quadraticCurveTo(0.2, -0.28, 0, -0.4); sh.quadraticCurveTo(-0.2, -0.28, -0.24, 0);
     const sg = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelSize: 0.015, bevelThickness: 0.012, bevelSegments: 1 }), uv = sg.attributes.uv, sp = sg.attributes.position; for (let j = 0; j < uv.count; j++) uv.setXY(j, sp.getX(j) / 0.52 + 0.5, (sp.getY(j) + 0.42) / 0.75);
