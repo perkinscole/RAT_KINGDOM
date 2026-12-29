@@ -66,12 +66,12 @@ export class Online {
     if (this.state.state === 'off' || this.state.state === 'error') this.send({ t: 'online' });
     else if (this.state.state === 'on') navigator.clipboard.writeText(this.state.url).then(() => { this.copied = true; this.draw(); }).catch(() => prompt('Copy this link', this.state.url));
   }
-  status(m) { if (m.state !== this.state.state) this.copied = false; this.state = m; if (m.ice) this.ice = m.ice; this.draw(); }
+  status(m) { if (m.state !== this.state.state) this.copied = false; if (m.state === 'on' && this.state.state === 'warm') this.onReady?.(); this.state = m; if (m.ice) this.ice = m.ice; this.draw(); }
   count() { this.draw(); const n = this.up.length; for (const f of this.up) { const p = f.video.getParameters(); if (p.encodings?.[0]) { p.encodings[0].maxBitrate = n > 1 ? 3.5e6 : 5e6; p.encodings[0].maxFramerate = n > 1 ? 30 : 60; p.degradationPreference = 'maintain-framerate'; f.video.setParameters(p).catch(() => {}); } } }
   get up() { return [...this.friends.values()].filter((f) => f.up); }
   draw() {
     const n = this.up.length, who = n ? `${n} ${n === 1 ? 'screen' : 'screens'} connected. ` : '', s = this.state;
-    const [a, b] = { off: ['Play with friends online', 'Click for a link that works from anywhere'], download: ['Getting ready', 'Downloading a small helper. Only happens once.'], start: ['Getting a link', 'This takes a few seconds'], on: [this.copied ? 'Link copied' : 'Copy the online link', who + (this.copied ? 'Send it to your friends. Click to copy it again.' : 'Click, then send it to your friends.')], error: ['No online link', s.why] }[s.state] || ['', ''];
+    const [a, b] = { off: ['Play with friends online', 'Click for a link that works from anywhere'], download: ['Getting ready', 'Downloading a small helper. Only happens once.'], start: ['Getting a link', 'This takes a few seconds'], warm: ['Link warming up', 'Often 5 to 20 minutes. Play on, and you will be told when it is ready.'], on: [this.copied ? 'Link copied' : 'Copy the online link', who + (this.copied ? 'Send it to your friends. Click to copy it again.' : s.unsure ? 'It may need 20 minutes before it opens.' : 'Click, then send it to your friends.')], error: ['No online link', s.why] }[s.state] || ['', ''];
     for (const x of this.boxes) { x.children[0].textContent = a; x.children[1].textContent = b; }
   }
   hear(id, m) {

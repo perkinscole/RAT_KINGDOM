@@ -45,7 +45,7 @@ Other devices on the Wi-Fi can open only the controller page, not the game or yo
 
 ## Friends on the internet
 
-Click **Play with friends online** in the lobby or on the pause screen, wait a few seconds, then click again to copy the link and send it. Friends open it in a browser with nothing to install. They see and hear your game live, and play with:
+Click **Play with friends online** in the lobby or on the pause screen, keep playing while the link warms up, then click again to copy it and send it. Cloudflare is slow to switch new links on at the moment, often 5 to 20 minutes, so ask for the link well before your friends are waiting. Once it works, it keeps working until you close the game. Friends open it in a browser with nothing to install. They see and hear your game live, and play with:
 
 - **Their phone as the controller,** by scanning the code shown on their own screen. Several people in one room can do this.
 - **Only a phone,** by opening the link on it. The game and the buttons are both on the phone.

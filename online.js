@@ -23,8 +23,12 @@ class Online {
     if (this.state.state !== 'off' && this.state.state !== 'error') return;
     this.set({ state: 'start' });
     try {
-      const port = await this.listen(), url = await tunnel.open(port, (state) => this.set({ state }), () => this.set({ state: 'error', why: 'The online link stopped. Click for a new one.' }));
-      this.set({ state: 'on', url: `${url}/play?k=${key}`, ice });
+      let gone = false;
+      const port = await this.listen(), url = await tunnel.open(port, (state) => this.set({ state }), () => { gone = true; this.set({ state: 'error', why: 'The online link stopped. Click for a new one.' }); });
+      this.set({ state: 'warm' }); const ok = await tunnel.live(new URL(url).hostname, () => gone, this.dns);
+      if (gone) return;
+      if (ok === false) { tunnel.stop(); return; } // ended() above says so on the screen
+      this.set({ state: 'on', url: `${url}/play?k=${key}`, ice, unsure: ok === null });
     } catch (e) { this.set({ state: 'error', why: e.message }); }
   }
   listen() {

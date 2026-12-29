@@ -36,6 +36,7 @@ await Promise.all([loadBodies(), loadPeople(), loadSurfaces(), knights.loadKnigh
 const hordes = await loadRats(scene, step);
 const game = new Game({ scene, hordes, gore, sound, hud, camera, input });
 const online = new Online({ input, sound, camera, canvas, lens: $('lens') }), phones = new Phones(input, online);
+online.onReady = () => { sound.ding(); hud.toast('Your online link is ready. Copy it in the lobby or on the pause screen.'); };
 const toSquare = () => game.setLevel(world.use('square', (g) => new Square(g))); toSquare();
 // What to play: a chapter's id, or 'horde'.
 const CHAPTERS = [chapter1, chapter2, chapter3, chapter4], KINDS = [...CHAPTERS.map((c) => c.id), 'horde'], kindName = (k) => { const c = CHAPTERS.find((q) => q.id === k); return c ? `${c.title}: ${c.place}` : 'Horde'; };
