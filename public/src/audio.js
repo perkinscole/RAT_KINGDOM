@@ -18,7 +18,7 @@ export class Sound {
   // Browsers only allow sound after a click or key press.
   unlock() {
     if (this.ctx) { this.ctx.resume(); return; }
-    const ctx = this.ctx = new AudioContext(); this.out = ctx.createGain(); const comp = ctx.createDynamicsCompressor(); this.out.connect(comp).connect(ctx.destination); this.out.gain.value = 0.9;
+    const ctx = this.ctx = new AudioContext(); this.out = ctx.createGain(); const comp = ctx.createDynamicsCompressor(); this.speakers = ctx.createGain(); this.speakers.gain.value = this.muted ? 0 : 1; this.mix = comp; this.out.connect(comp).connect(this.speakers).connect(ctx.destination); this.out.gain.value = 0.9;
     this.musicGain = ctx.createGain(); this.musicGain.gain.value = 0.4; this.musicGain.connect(this.out);
     const n = ctx.sampleRate, b = this.noise = ctx.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     const load = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error('missing'); return ctx.decodeAudioData(await r.arrayBuffer()); };
@@ -34,7 +34,9 @@ export class Sound {
     }); return len;
   }
   hush() { this.turn = (this.turn || 0) + 1; const s = this.speech; this.speech = null; if (s) { s.onended = null; try { s.stop(); } catch { /* already over */ } } this.musicGain?.gain.setTargetAtTime(0.4, this.ctx.currentTime, 0.4); }
-  toggle() { this.muted = !this.muted; if (this.out) this.out.gain.value = this.muted ? 0 : 0.9; return this.muted; }
+  toggle() { this.muted = !this.muted; if (this.speakers) this.speakers.gain.value = this.muted ? 0 : 1; return this.muted; }
+  // The same mix, for friends elsewhere. Muting this computer doesn't mute theirs.
+  tap() { this.unlock(); if (!this.feed) { this.feed = this.ctx.createMediaStreamDestination(); this.mix.connect(this.feed); } return this.feed.stream.getAudioTracks()[0]; }
   play(name, { vol = 1, rate = 1, x = 0 } = {}) {
     const { ctx } = this; if (!ctx || ctx.state !== 'running') return;
     if (ctx.currentTime - (this.last[name] ?? -9) < (GAP[name] ?? 0.03)) return; this.last[name] = ctx.currentTime;
