@@ -18,6 +18,7 @@ import { Sound } from './audio.js';
 import { Game } from './game.js';
 import { Hud } from './hud.js';
 import { Phones } from './phones.js';
+import { Online } from './online.js';
 import { Look } from './look.js';
 import { clamp, damp, rand } from './util.js';
 
@@ -34,7 +35,8 @@ let loaded = 0; const step = () => { $('loadbar').style.width = Math.min(100, (+
 await Promise.all([loadBodies(), loadPeople(), loadSurfaces(), knights.loadKnights?.()]); step(); // first, because the Rat King walks on a man's skeleton
 const hordes = await loadRats(scene, step);
 const game = new Game({ scene, hordes, gore, sound, hud, camera, input });
-const phones = new Phones(input);
+const online = new Online({ input, sound, camera, canvas, lens: $('lens') }), phones = new Phones(input, online);
+online.onReady = () => { sound.ding(); hud.toast('Your online link is ready. Copy it in the lobby or on the pause screen.'); };
 const toSquare = () => game.setLevel(world.use('square', (g) => new Square(g))); toSquare();
 // What to play: a chapter's id, or 'horde'.
 const CHAPTERS = [chapter1, chapter2, chapter3, chapter4], KINDS = [...CHAPTERS.map((c) => c.id), 'horde'], kindName = (k) => { const c = CHAPTERS.find((q) => q.id === k); return c ? `${c.title}: ${c.place}` : 'Horde'; };
@@ -127,7 +129,7 @@ function frame(dt, t) {
 hud.screen('title'); go('title'); $('loading').hidden = true;
 if (!hordes.real) hud.toast('Art folder not found: using stand-in rats.');
 let last = performance.now(), was = last, t = 0;
-const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; look.watch(now - was); was = now; frame(dt, t); look.render(scene, camera); };
+const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; look.watch(now - was); was = now; frame(dt, t); look.render(scene, camera); online.frame(now); };
 // ?test hands the clock to a script, for automated checks.
-if (params.has('test')) window.rk = { startMovie, movie: () => movie, THREE, hordes, scene, world, phones, game, gore, sound, input, Bot, join, begin, go, setKind, hud, cam, renderer, camera, step: (dt) => { t += dt; frame(dt, t); }, look, render: () => look.render(scene, camera), mode: () => mode };
+if (params.has('test')) window.rk = { startMovie, movie: () => movie, THREE, hordes, scene, world, phones, game, gore, sound, input, Bot, join, begin, go, setKind, hud, cam, renderer, camera, step: (dt) => { t += dt; frame(dt, t); }, look, online, render: () => { look.render(scene, camera); online.frame(performance.now()); }, mode: () => mode };
 else renderer.setAnimationLoop(loop);

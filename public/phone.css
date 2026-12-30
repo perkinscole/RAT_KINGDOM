@@ -22,3 +22,5 @@ main { position: absolute; inset: 54px env(safe-area-inset-right) env(safe-area-
   #base { top: 70%; } #start, #mode { left: 50%; } #buttons { flex: 1.25; }
   #attack { width: 32vw; left: 66%; top: 74%; } #spin { width: 20vw; left: 78%; top: 44%; } #dodge { width: 20vw; left: 40%; top: 48%; } #block { width: 21vw; left: 20%; top: 66%; }
 }
+/* On top of the game picture, for a phone that is both screen and controller. */
+body.over, body.over #msg { background: none; } html:has(body.over) { background: none; } body.over #buttons button { opacity: .62; } body.over #msg { justify-content: end; font-size: 16px; text-shadow: 0 1px 3px #000; pointer-events: none; } body.over #again { pointer-events: auto; } body.over #full { display: none; } body.over header { text-shadow: 0 1px 3px #000; }

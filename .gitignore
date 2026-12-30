@@ -6,3 +6,8 @@ node_modules/
 *.mp4
 *.mp3
 *.wav
+
+# The program that makes online links, downloaded when first used.
+/.helper/
+# The address of your own front door for online play.
+/door.txt

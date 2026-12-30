@@ -2,24 +2,40 @@
 import qrcode from '/vendor/qrcode.js';
 import { PhonePad } from './input.js';
 
+// A connection that comes back by itself.
+class Line {
+  constructor(url, hello, hear, lost) { Object.assign(this, { url, hello, hear, lost }); this.connect(); setInterval(() => { if (hello) this.send({ t: 'hi' }); }, 25000); } // a free service falls asleep if it hears nothing
+  connect() {
+    const ws = this.ws = new WebSocket(this.url); ws.onopen = () => { if (this.hello) this.send(this.hello); }; ws.onmessage = (e) => this.hear(JSON.parse(e.data));
+    ws.onclose = () => { this.lost(); setTimeout(() => this.connect(), 2000); };
+  }
+  send(m) { if (this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); }
+}
+
 export class Phones {
-  constructor(input) {
-    this.input = input; this.urls = []; this.pick = 0; this.boxes = [...document.querySelectorAll('.qr')];
+  constructor(input, online) {
+    this.input = input; this.online = online; this.urls = []; this.pick = 0; this.boxes = [...document.querySelectorAll('.qr')];
     // More than one network: clicking the code tries the next one.
     for (const b of this.boxes) { b.addEventListener('mousedown', (e) => e.stopPropagation()); b.addEventListener('click', () => { b.blur(); this.pick++; this.drawCode(); }); }
     this.connect();
   }
   connect() {
-    const ws = this.ws = new WebSocket(`ws://${location.host}/ws/host`);
-    ws.onmessage = (e) => {
-      const m = JSON.parse(e.data), { phones } = this.input;
+    const near = new Line(`ws://${location.host}/ws/host`, null, (m) => {
       if (m.t === 'info') { this.urls = m.urls; this.drawCode(); }
-      if (m.t === 'join') { const p = phones.get(m.id); if (p) p.rejoin(); else phones.set(m.id, new PhonePad(m.id, (msg) => { if (ws.readyState === 1 || this.ws.readyState === 1) this.ws.send(JSON.stringify({ to: m.id, msg })); })); }
-      if (m.t === 'left') { const p = phones.get(m.id); if (p) p.open = false; }
-      if (m.t === 'in') phones.get(m.id)?.receive(m.m);
-    };
-    ws.onclose = () => { this.urls = []; this.drawCode(); for (const p of this.input.phones.values()) p.open = false; setTimeout(() => this.connect(), 2000); };
+      else if (m.t === 'online') this.online?.status(m);
+      else this.hear(m, near);
+    }, () => { this.urls = []; this.drawCode(); this.online?.status({ state: 'off' }); this.lost(near); });
+    if (this.online) { this.online.near = near; this.online.openDoor = (url, secret, up) => { const far = new Line(`${url}/ws/host`, { t: 'host', secret }, (m) => { if (m.t === 'open') up(true); else this.hear(m, far); }, () => { up(false); this.lost(far); }); return far; }; }
   }
+  // Phones and friends come in either from this computer's own server or through the front door.
+  hear(m, line) {
+    const { phones } = this.input, p = phones.get(m.id);
+    if (m.t === 'friend') this.online?.hear(m.id, m.m, line);
+    if (m.t === 'join') { if (p) { p.line = line; p.rejoin(); } else { const n = new PhonePad(m.id, (msg) => n.line.send({ to: m.id, msg })); n.line = line; phones.set(m.id, n); } }
+    if (m.t === 'left' && p?.line === line) p.open = false;
+    if (m.t === 'in') p?.receive(m.m);
+  }
+  lost(line) { for (const p of this.input.phones.values()) if (p.line === line) p.open = false; }
   drawCode() {
     const n = this.urls.length, url = n ? this.urls[this.pick % n] : null;
     for (const b of this.boxes) {
