@@ -45,7 +45,7 @@ Other devices on the Wi-Fi can open only the controller page, not the game or yo
 
 ## Friends on the internet
 
-Click **Play with friends online** in the lobby or on the pause screen, keep playing while the link warms up, then click again to copy it and send it. Cloudflare is slow to switch new links on at the moment, often 5 to 20 minutes, so ask for the link well before your friends are waiting. Once it works, it keeps working until you close the game. Friends open it in a browser with nothing to install. They see and hear your game live, and play with:
+Click **Play with friends online** in the lobby or on the pause screen, wait for it to say it is ready, then click again to copy the link and send it. Friends open it in a browser with nothing to install. They see and hear your game live, and play with:
 
 - **Their phone as the controller,** by scanning the code shown on their own screen. Several people in one room can do this.
 - **Only a phone,** by opening the link on it. The game and the buttons are both on the phone.
@@ -54,11 +54,25 @@ Click **Play with friends online** in the lobby or on the pause screen, keep pla
 Four knights is still the limit, counting everyone, and up to four screens can watch. People at your place can play in all the usual ways at the same time.
 
 - Your computer runs the game and sends the picture, so keep the game window in front. Allow about 5 Mbit/s of upload for one friend, and 3.5 for each if there are more. A cable or strong Wi-Fi helps.
-- The link works until you close the game. Anyone who has it can join, so send it only to friends.
-- The first time, the game downloads Cloudflare's `cloudflared` program (about 20 MB) into `.helper` and checks it. It makes the link, using a free Cloudflare quick tunnel that has no uptime guarantee. The picture itself goes straight from your computer to your friend's.
+- Anyone who has the link can join, so send it only to friends.
+- The picture goes straight from your computer to your friend's.
 - Some work, school and mobile networks block that direct picture. Trying another network usually fixes it. If you have a TURN server, put it in `ICE_SERVERS` as JSON, in the form `RTCPeerConnection` takes.
 
 Friends can reach the viewing page and the phone controller, nothing else. The game files and the art folder stay on your computer.
+
+### A link that never changes
+
+Put a small "front door" on [Render](https://render.com), which is free. It only introduces friends to your game. The game still runs on your computer, so that has to be on.
+
+1. Open [this setup page](https://render.com/deploy?repo=https://github.com/perkinscole/RAT_KINGDOM), sign in, and create the service. `render.yaml` fills in the settings.
+2. Copy the service's address, which looks like `https://rat-kingdom.onrender.com`.
+3. Put that address in a file called `door.txt` in this folder, and start the game again.
+
+**Play with friends online** now gives the same link every time. Friends can open it early and wait for you. A free service sleeps after 15 quiet minutes and takes about a minute to wake. To get a new link, because the old one got around, delete `.helper/door-secret`.
+
+### Without a front door
+
+With no `door.txt`, or if the front door doesn't answer, the game makes a temporary link that works until you close it. The first time, it downloads Cloudflare's `cloudflared` program (about 20 MB) into `.helper` and checks it. It uses a free Cloudflare quick tunnel, which has no uptime guarantee and is slow to switch on at the moment, often 5 to 20 minutes, so ask for it early.
 
 ## Art
 
@@ -88,6 +102,6 @@ Included here: Cole's eight knight models in `public/assets/knights`, on the Qua
 | `world.js` | Lights, building parts, and the town square |
 | `input.js` | Controllers, keyboard, bots |
 | `phones.js` | The QR code, and messages from phones. The other end is `public/phone.js`, and `relay.js` sits between them |
-| `online.js`, `mirror.js` | Friends elsewhere: live video and sound, a sharp copy of the on-screen words, and their button presses. The other end is `public/friend.js`. In the main folder, `online.js` serves that page and `tunnel.js` makes the link |
+| `online.js`, `mirror.js` | Friends elsewhere: live video and sound, a sharp copy of the on-screen words, and their button presses. The other end is `public/friend.js`. In the main folder, `online.js` gets the link, `door.js` is the front door for Render, `tunnel.js` makes the temporary link, and `room.js` passes messages for all of them |
 | `movie.js` | The opening movie: 17 shots built from the game's own knights, rats and houses, timed to the sound of the original teaser. Skipped if the teaser is not in the art folder. If a rendered `Opening_Movie.mp4` is next to the teaser, that is shown instead (`tools/film/shots.py` renders it, `tools/film/edit.py` cuts it together) |
 | `audio.js`, `hud.js`, `main.js` | Sound, on-screen display, startup and menus |

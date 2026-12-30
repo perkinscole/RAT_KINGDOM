@@ -19,8 +19,8 @@ class FarPad extends PhonePad {
 }
 
 class Friend {
-  constructor(id, name, on) {
-    this.id = id; this.name = name; this.on = on; this.seq = -1; this.pads = new Map(); this.queue = []; this.up = false; this.born = performance.now();
+  constructor(id, name, on, line) {
+    this.line = line; this.id = id; this.name = name; this.on = on; this.seq = -1; this.pads = new Map(); this.queue = []; this.up = false; this.born = performance.now();
     const pc = this.pc = new RTCPeerConnection({ iceServers: on.ice });
     const v = pc.addTransceiver(on.picture(), { direction: 'sendonly', sendEncodings: [{ maxBitrate: 5e6, maxFramerate: 60 }] }); this.video = v.sender;
     pc.addTransceiver(on.sound.tap(), { direction: 'sendonly' });
@@ -32,7 +32,7 @@ class Friend {
     pc.onconnectionstatechange = () => { const s = pc.connectionState; if (s === 'connected') { this.up = true; on.count(); } if (s === 'failed' || s === 'closed') on.drop(this); };
     this.ready = pc.setLocalDescription().then(() => this.say({ t: 'offer', d: pc.localDescription, ice: on.ice })).catch((e) => { console.warn('Offer failed', e); on.drop(this); });
   }
-  say(m) { this.on.send({ friend: this.id, msg: { ...m, n: this.turn } }); }
+  say(m) { this.line.send({ friend: this.id, msg: { ...m, n: this.turn } }); }
   async hear(m) {
     try {
       if (m.t === 'answer') { await this.pc.setRemoteDescription(m.d); for (const c of this.queue.splice(0)) await this.pc.addIceCandidate(c); }
@@ -55,7 +55,7 @@ class Friend {
 
 export class Online {
   constructor({ input, sound, camera, canvas, lens }) {
-    Object.assign(this, { input, sound, canvas, lens, friends: new Map(), ice: [], state: { state: 'off' } }); this.last = 0; this.send = () => {};
+    Object.assign(this, { input, sound, canvas, lens, friends: new Map(), ice: [], state: { state: 'off' } }); this.last = 0;
     const v = new THREE.Vector3(); this.ground = (m) => { v.set(m.x, m.y, 0.5).unproject(camera).sub(camera.position); if (v.y >= 0) return null; const t = -camera.position.y / v.y; return { x: camera.position.x + v.x * t, z: camera.position.z + v.z * t }; };
     this.mirror = new Mirror(document.body);
     this.boxes = [...document.querySelectorAll('.online')]; for (const b of this.boxes) { b.addEventListener('mousedown', (e) => e.stopPropagation()); b.addEventListener('click', () => { b.blur(); this.click(); }); } this.draw();
@@ -63,19 +63,25 @@ export class Online {
   }
   all(m) { const s = JSON.stringify(m); for (const f of this.friends.values()) f.tell(s); }
   click() {
-    if (this.state.state === 'off' || this.state.state === 'error') this.send({ t: 'online' });
-    else if (this.state.state === 'on') navigator.clipboard.writeText(this.state.url).then(() => { this.copied = true; this.draw(); }).catch(() => prompt('Copy this link', this.state.url));
+    if (this.state.state === 'off' || this.state.state === 'error') this.near.send({ t: 'online' });
+    else if (this.shown === 'on') navigator.clipboard.writeText(this.state.url).then(() => { this.copied = true; this.draw(); }).catch(() => prompt('Copy this link', this.state.url));
   }
-  status(m) { if (m.state !== this.state.state) this.copied = false; if (m.state === 'on' && this.state.state === 'warm') this.onReady?.(); this.state = m; if (m.ice) this.ice = m.ice; this.draw(); }
+  status(m) {
+    if (this.door && !m.door) return; // the front door stays open even if this computer's own server restarts
+    if (m.state === 'on' && this.state.state === 'warm') this.onReady?.(); if (m.state !== this.state.state) this.copied = false; this.state = m; if (m.ice) this.ice = m.ice;
+    if (m.door && !this.door) { let told = false; this.door = this.openDoor(m.door, m.secret, (up) => { this.through = up; if (up && !told) { told = true; this.onReady?.(); } this.draw(); }); }
+    this.draw();
+  }
+  get shown() { return this.door && !this.through ? 'lost' : this.state.state; }
   count() { this.draw(); const n = this.up.length; for (const f of this.up) { const p = f.video.getParameters(); if (p.encodings?.[0]) { p.encodings[0].maxBitrate = n > 1 ? 3.5e6 : 5e6; p.encodings[0].maxFramerate = n > 1 ? 30 : 60; p.degradationPreference = 'maintain-framerate'; f.video.setParameters(p).catch(() => {}); } } }
   get up() { return [...this.friends.values()].filter((f) => f.up); }
   draw() {
     const n = this.up.length, who = n ? `${n} ${n === 1 ? 'screen' : 'screens'} connected. ` : '', s = this.state;
-    const [a, b] = { off: ['Play with friends online', 'Click for a link that works from anywhere'], download: ['Getting ready', 'Downloading a small helper. Only happens once.'], start: ['Getting a link', 'This takes a few seconds'], warm: ['Link warming up', 'Often 5 to 20 minutes. Play on, and you will be told when it is ready.'], on: [this.copied ? 'Link copied' : 'Copy the online link', who + (this.copied ? 'Send it to your friends. Click to copy it again.' : s.unsure ? 'It may need 20 minutes before it opens.' : 'Click, then send it to your friends.')], error: ['No online link', s.why] }[s.state] || ['', ''];
+    const [a, b] = { off: ['Play with friends online', 'Click for a link that works from anywhere'], download: ['Getting ready', 'Downloading a small helper. Only happens once.'], start: ['Getting a link', 'This takes a few seconds'], warm: ['Link warming up', 'Often 5 to 20 minutes. Play on, and you will be told when it is ready.'], wake: ['Opening the front door', 'Can take a minute if it has been asleep. Play on.'], lost: ['Connecting', 'Reaching the front door'], on: [this.copied ? 'Link copied' : 'Copy the online link', who + (this.copied ? 'Send it to your friends. Click to copy it again.' : s.unsure ? 'It may need 20 minutes before it opens.' : 'Click, then send it to your friends.')], error: ['No online link', s.why] }[this.shown] || ['', ''];
     for (const x of this.boxes) { x.children[0].textContent = a; x.children[1].textContent = b; }
   }
-  hear(id, m) {
-    if (m.t === 'ready') { const old = this.friends.get(id); if (old) this.drop(old, true); const f = new Friend(id, clean(m.name), this); f.turn = m.n; this.friends.set(id, f); return; }
+  hear(id, m, line) {
+    if (m.t === 'ready') { const old = this.friends.get(id); if (old) this.drop(old, true); const f = new Friend(id, clean(m.name), this, line); f.turn = m.n; this.friends.set(id, f); return; }
     const f = this.friends.get(id); if (f && m.n === f.turn) f.hear(m);
   }
   drop(f, quiet = false) { if (f.shut) return; f.close(); if (this.friends.get(f.id) === f) this.friends.delete(f.id); if (!this.friends.size) { this.mirror.stop(); this.track?.stop(); this.track = null; } if (!quiet) this.count(); }
