@@ -5,7 +5,7 @@ const path = require('path');
 const zlib = require('zlib');
 
 const PUBLIC = path.join(__dirname, 'public');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.bin': 'application/octet-stream', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp4': 'video/mp4' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.bin': 'application/octet-stream', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp4': 'video/mp4', '.m4a': 'audio/mp4' };
 const NAMES = { '/': '/home.html', '/game': '/index.html', '/play': '/friend.html', '/phone': '/phone.html' };
 const SQUEEZE = new Set(['.html', '.js', '.css', '.json', '.glb', '.bin']);
 
