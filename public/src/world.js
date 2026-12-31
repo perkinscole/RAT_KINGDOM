@@ -4,6 +4,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { seeded } from './util.js';
 import { statue } from './folk.js';
 import { KIND, WET, bevelled, TIDE, ground, lay, surface, water, shining } from './surface.js';
+import { dressSquare } from './layouts.js';
 import { Fires, Sky, moonface, reflections } from './look.js';
 
 
@@ -115,7 +116,9 @@ export class World {
     this.t += dt; TIDE.value = this.t; const lv = this.level; if (lv.shade !== undefined) this.lit(lv.sky, lv.shade); const sx = Math.round(x), sz = Math.round(z);
     if (sx !== this.x || sz !== this.z) { this.x = sx; this.z = sz; this.sun.position.set(sx - 17, 26, sz - 7); this.sun.target.position.set(sx, 0, sz); this.fill.position.set(sx + 5, 9, sz + 16); this.fill.target.position.set(sx, 0, sz); } // whole metres, so shadows do not crawl
     const near = lv.fires.filter((f) => !f.off).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
-    this.lights.forEach((l, i) => { const f = near[i]; if (!f) { l.intensity = 0; return; } const s = f.s || 1, n = Math.sin(this.t * 11 + f.x) * 0.5 + Math.sin(this.t * 17.3 + f.z * 2) * 0.5; l.position.set(f.x + (f.lx || 0), f.y + 1.1 * s, f.z + (f.lz ?? 0.6)); l.intensity = (60 + n * 13) * Math.min(3, s); l.distance = 15 + s * 3; });
+    // Lights fade out as a nearer fire takes their place, instead of blinking off.
+    const next = near[this.lights.length], reach = next ? Math.abs(next.x - x) : 1e9, edge = (f) => Math.min(1, Math.max(0, (reach - Math.abs(f.x - x)) / 2.5));
+    this.lights.forEach((l, i) => { const f = near[i]; if (!f) { l.intensity = 0; return; } const s = f.s || 1, n = Math.sin(this.t * 11 + f.x) * 0.5 + Math.sin(this.t * 17.3 + f.z * 2) * 0.5; l.position.set(f.x + (f.lx || 0), f.y + 1.1 * s, f.z + (f.lz ?? 0.6)); l.intensity = (60 + n * 13) * Math.min(3, s) * edge(f); l.distance = 15 + s * 3; });
     this.sky.position.set(x, 0, z); this.sky.material.uniforms.uTime.value = this.t; this.fires.update(dt, lv.pyres ? [...near, ...lv.pyres.filter((f) => Math.abs(f.x - x) < 70)] : near);
     lv.update(dt, game);
   }
@@ -124,7 +127,7 @@ export class World {
 export class Square {
   constructor(gore) {
     const scene = this.group = new THREE.Group(), R = seeded(21); this.t = 0;
-    Object.assign(this, { name: 'The Square', field: { x: 0, z: 0, w: 52, h: 52 }, bounds: { x0: -16.5, x1: 16.5, z0: -11.5, z1: 11.5 }, view: { x0: -9, x1: 9, z0: -5, z1: 5 }, start: { x: 0, z: 3.6 }, obstacles: OBSTACLES, alleys: ALLEYS, sewers: SEWERS,
+    Object.assign(this, { name: 'The Square', field: { x: 0, z: 0, w: 52, h: 52 }, bounds: { x0: -16.5, x1: 16.5, z0: -11.5, z1: 11.5 }, view: { x0: -9, x1: 9, z0: -5, z1: 5 }, start: { x: 0, z: 3.6 }, obstacles: [...OBSTACLES], breakables: [], alleys: ALLEYS, sewers: SEWERS,
       kegs: [[-13, 0.5], [13, 1.5], [-3.6, 8.4], [4, 8.6], [-3.6, -7.6], [3.9, -7.8], [-12.6, 5], [13.2, -3.6]], doors: [{ x: -15, z: -12.6 }, { x: -4.2, z: -12.8 }, { x: 3.8, z: -12.8 }, { x: 15, z: -12.6 }],
       fires: [[-15.8, -8.2], [15.6, -8.4], [-16.2, 10.6], [16.2, 9.6]].map(([x, z]) => ({ x, z, y: 1.25 })),
       sky: { back: 0x10151d, near: 38, far: 130, top: 0x8fa6cc, low: 0x2f2a28, fill: 1.25, sun: 0xb9ccff, power: 2.1 } });
@@ -157,6 +160,7 @@ export class Square {
     k.at(-14, 0, -12.6, 0.2, () => { k.box(0.22, 4.4, 0.22, '#38261a', 0, 2.2, 0); k.box(2, 0.2, 0.2, '#38261a', 0.9, 4.3, 0); k.box(0.12, 1.2, 0.12, '#38261a', 0.4, 3.95, 0, 0, 0, -0.8); k.box(0.04, 1, 0.04, '#b5a688', 1.6, 3.8, 0); const b = '#cfc3a4'; k.add(new THREE.IcosahedronGeometry(0.17, 1), b, 1.6, 3.2, 0); k.box(0.34, 0.5, 0.18, b, 1.6, 2.75, 0); for (const s of [-1, 1]) { k.box(0.06, 0.6, 0.06, b, 1.6 + s * 0.22, 2.65, 0, 0, 0, s * 0.1); k.box(0.07, 0.75, 0.07, b, 1.6 + s * 0.09, 2.1, 0); } });
     // Sewer grates.
     for (const s of SEWERS) { k.cyl(0.95, 1.02, 0.07, 14, '#4a4844', s.x, 0.035, s.z); k.cyl(0.78, 0.78, 0.04, 14, '#030405', s.x, 0.06, s.z); for (let i = -1; i <= 1; i++) k.box(0.07, 0.05, 1.4 - Math.abs(i) * 0.3, '#2c2d30', s.x + i * 0.36, 0.09, s.z); }
+    this.dress = dressSquare(this, gore, (x, z, ry, fn) => k.at(x, 0, z, ry, () => glow.at(x, 0, z, ry, () => fn(k, glow))));
     const std = surface(); scene.add(k.mesh(std));
     const gmesh = glow.mesh(shining()); gmesh.castShadow = false; scene.add(gmesh);
     this.water = new THREE.Mesh(new THREE.CircleGeometry(2.2, 20).rotateX(-Math.PI / 2), water(0x1c3440)); this.water.position.set(0, 0.8, -1); scene.add(this.water);
@@ -166,6 +170,8 @@ export class Square {
   }
   update(dt, game) {
     // The fountain runs redder every wave.
+    // Every new wave, somebody nervously puts a few things back.
+    if (game.wave !== this.wave) { if (game.wave > this.wave) this.dress.restock(6); else this.dress.reset(); this.wave = game.wave; } this.dress.update(dt, game);
     this.t += dt; this.water.material.color.lerpColors(CLEAN, FOUL, Math.min(1, Math.max(0, game.wave - 1) / 6)); this.water.position.y = 0.8 + Math.sin(this.t * 1.4) * 0.015;
   }
 }

@@ -4,6 +4,7 @@ import { Kit, barrel, brazier, gable } from './world.js';
 import { ground, surface, shining } from './surface.js';
 import { Piper } from './folk.js';
 import { moonface } from './look.js';
+import { dressTower } from './layouts.js';
 import { seeded, rand, clamp, damp } from './util.js';
 
 const WEST = -18, EAST = 150, POTS = [{ x: 14, z: -1.5 }, { x: 27, z: 2 }, { x: 40, z: -1.5 }], KNOT = { x: 76, z: 0 }, DOOR = 94, TOP = { x: 120, z: 0 }, HILL = { x: 260, z: 0 };
@@ -51,7 +52,7 @@ export class Tower {
     const rope = new THREE.CylinderGeometry(0.1, 0.17, 1, 7).rotateX(Math.PI / 2).translate(0, 0, 0.5), flesh = new THREE.MeshStandardMaterial({ color: 0xa8685f, roughness: 0.4, flatShading: true }); this.tails = [0, 1, 2].map(() => { const m = new THREE.Mesh(rope, flesh); m.castShadow = true; m.visible = false; scene.add(m); return m; });
     const kk = new Kit(); for (let i = 0; i < 9; i++) kk.add(new THREE.TorusGeometry(0.34 + R() * 0.18, 0.12, 6, 11), i % 2 ? '#a8685f' : '#7d3a36', (R() - 0.5) * 0.3, 0.4 + (R() - 0.5) * 0.3, (R() - 0.5) * 0.3, R() * 3, R() * 3, R() * 3); this.knot = kk.mesh(std); this.knot.visible = false; scene.add(this.knot);
 
-    this.makeHill(scene, R);
+    this.dress = dressTower(this, gore, put); this.makeHill(scene, R);
     for (const q of parts) { if (q.k.list.length) scene.add(q.k.mesh(std)); if (q.glow.list.length) { const m = q.glow.mesh(lit); m.castShadow = m.receiveShadow = false; scene.add(m); } }
     this.moon = new THREE.Mesh(new THREE.CircleGeometry(6, 32), moonface(0xe8a080)); this.moon.position.set(0, 30, -95); scene.add(this.moon); this.t = 0; this.set();
   }
@@ -65,11 +66,11 @@ export class Tower {
     // Eyes. There are a lot of them.
     const n = 1500, m = new THREE.Matrix4(), e = this.eyes = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffc23a, fog: false }), n * 2); for (let i = 0; i < n; i++) { const far = i / n, z = 1 - far * 34 - R() * 3, x = X + (R() - 0.5) * (26 + far * 70), y = -0.1 - Math.max(0, -z - 6) * 0.12 + far * 3.5 * R() - Math.abs(x - X) * 0.025 + 0.35, s = 1 + far * 1.6; for (const q of [0, 1]) e.setMatrixAt(i * 2 + q, m.makeScale(s, s, s).setPosition(x + (q ? 0.13 : -0.13) * s, y, z)); } e.frustumCulled = false; e.count = 0; scene.add(e); this.fires.push(this.camp = { x: X - 3.2, z: 0.4, y: 0, s: 0.7, off: true });
   }
-  set({ door = false } = {}) { this.open = door; this.up = door ? 1 : 0; for (const o of this.pots) { o.broken = false; o.wait = o.tip = 0; } this.king = null; this.horde = 0; this.eyes.count = 0; this.camp.off = true; this.tie(null); }
+  set({ door = false } = {}) { this.dress.reset(); this.open = door; this.up = door ? 1 : 0; for (const o of this.pots) { o.broken = false; o.wait = o.tip = 0; } this.king = null; this.horde = 0; this.eyes.count = 0; this.camp.off = true; this.tie(null); }
   // Ties the three tails to the middle.
   tie(rats) { this.tails.forEach((m, i) => { const r = rats?.[i]; m.visible = !!r; if (r) { const bx = r.x - Math.sin(r.yaw) * 1.1 * r.scale, bz = r.z - Math.cos(r.yaw) * 1.1 * r.scale, c = this.knot.position; m.position.set(c.x, 0.45, c.z); m.lookAt(bx, 0.7, bz); m.scale.set(1, 1, Math.max(0.1, Math.hypot(bx - c.x, bz - c.z))); } }); this.knot.visible = !!rats; }
   update(dt, game) {
-    this.t += dt; this.moon.position.x = game.view.x - 26; this.moon.visible = game.view.x < 200; if (this.open) this.up = Math.min(1, this.up + dt); this.door.position.y = -this.up * 2.7; this.door.visible = this.up < 1;
+    this.dress.update(dt, game); this.t += dt; this.moon.position.x = game.view.x - 26; this.moon.visible = game.view.x < 200; if (this.open) this.up = Math.min(1, this.up + dt); this.door.position.y = -this.up * 2.7; this.door.visible = this.up < 1;
     for (const o of this.pots) { if (o.broken) { o.wait -= dt; if (o.wait <= 0) o.broken = false; } o.tip = Math.max(0, o.tip - dt * 1.1); o.mesh.rotation.z = Math.sin(o.tip * Math.PI) * 0.9; o.soup.visible = !o.broken; o.soup.position.y = Math.sin(this.t * 7 + o.x) * 0.015; }
     // King Gnawbert, whenever the script and not the fight is moving him.
     const q = this.king; if (q) { q.t = (q.t || 0) + dt * (q.clip === 'run' ? 1.1 : q.clip === 'dead' ? 1.4 : q.clip === 'attack' ? 0.8 : 0.35); if (q.to) { const dx = q.to.x - q.x, dz = q.to.z - q.z, d = Math.hypot(dx, dz); if (d < 0.2) { q.to = null; q.clip = 'idle'; } else { q.x += dx / d * 7 * dt; q.z += dz / d * 7 * dt; q.yaw = Math.atan2(dx, dz); } } const s = 1.85, once = q.clip === 'dead' || q.clip === 'attack'; game.hordes.ratking.push(new THREE.Matrix4().makeRotationY(q.yaw || 0).scale(new THREE.Vector3(s, s, s)).setPosition(q.x, q.y || 0, q.z), q.clip, once ? Math.min(1, q.t) : q.t, { gore: q.gore || 0 }); if (q.clip === 'attack' && q.t > 1) { q.clip = 'idle'; } }

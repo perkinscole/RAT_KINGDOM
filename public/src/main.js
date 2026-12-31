@@ -20,12 +20,13 @@ import { Hud } from './hud.js';
 import { Phones } from './phones.js';
 import { Online } from './online.js';
 import { Look } from './look.js';
+import { setPlain } from './scenery.js';
 import { clamp, damp, rand, hosted } from './util.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game'), params = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMappingExposure = 1.45; const look = new Look(renderer); look.onLevel = (l) => setFur(l.fur);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMappingExposure = 1.45; const look = new Look(renderer); look.onLevel = (l) => { setFur(l.fur); setPlain(!l.ao); };
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(34, 1, 1, 160);
 const resize = () => { look.size(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
 addEventListener('resize', resize); resize();
