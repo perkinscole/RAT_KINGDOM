@@ -66,7 +66,7 @@ export class Phones {
       const p = game.players.find((q) => q.input === ph);
       if (!p && !ph.open) { ph.pc?.close(); this.input.phones.delete(id); continue; }
       if (!ph.open) continue;
-      ph.show(p ? { t: 'me', name: p.info.name, color: p.info.css, hp: Math.max(0, p.hp), max: p.maxHp, down: p.down, dead: p.dead, ready: p.heavyCd <= 0, latched: p.latched > 0, kind, won: game.phase === 'won', mode: paused ? 'paused' : mode } : { t: 'wait', full: game.players.length >= 4 });
+      ph.show(p ? { t: 'me', name: p.info.name, color: p.info.css, hp: Math.max(0, p.hp), max: p.maxHp, down: p.down, dead: p.dead, ready: p.heavyCd <= 0, latched: p.latched > 0, has: [p.bow > 0 && { arrows: 'Arrows', spells: 'Spells' }[p.knight.ammo] || p.bow > 0 && 'Crossbow', p.big > 0 && 'Big sword', p.armour > 0 && 'Armour', p.fire > 0 && 'Fire breath', p.reek > 0 && 'Garlic', p.fast > 0 && 'Ale'].filter(Boolean).join(', '), kind, won: game.phase === 'won', mode: paused ? 'paused' : mode } : { t: 'wait', full: game.players.length >= 4 });
     }
   }
 }

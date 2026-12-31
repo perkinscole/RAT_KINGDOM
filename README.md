@@ -38,6 +38,28 @@ Tap attack for quick hits. Hold it to charge a power attack, and let go to land 
 
 `Enter` or Start begins. In the lobby, left and right choose your knight, up and down change the mode (phones have buttons for both), `B` adds a bot and `Backspace` removes the last player. `Esc` pauses, and you can change knight there too. `M` mutes.
 
+### Combinations
+
+| Move | How | What it does |
+|---|---|---|
+| Skewer | Dodge, then attack | Dash through a line of rats |
+| Bonk | Block, then attack | Shoves them back, and knocks helmets off |
+| Punt | Attack, attack, spin | Kicks rats into other rats |
+| Meat Grinder | Attack three times, then spin | A long spin you can steer |
+| Rat Smoothie | Two knights spin side by side | A whirlpool of rats |
+| Thunderclap | Two full power attacks together | Flattens everything near you both |
+| Rat Tennis | Hit a rat your friend has punted | It goes off like a bomb |
+
+Punt and Meat Grinder need the hits before them to land. The list is on the pause screen too.
+
+### Power-ups
+
+Rats drop them, and long runs of kills earn them (the first at 15 in a row): ale (speed), the big sword, the crossbow, a gold breastplate (three free hits), a dragon pepper (swing to breathe fire), garlic (rats near you slow down and suffer), a cold wind (frozen rats shatter), and the cat.
+
+### Rats
+
+Any rat can be a plain street rat, Scarred (red headband: faster and tougher), Ironclad (helmet: quick hits bounce off) or Plagued (bursts when it dies). Higher ranks turn up in later waves and chapters, along with powder rats, which explode, spitters, whose spit can be sent back with a well-timed block, and captains, who make the rats around them faster.
+
 There are eight knights to choose from. Hayleigh fights with a poleaxe. When Samanthild or Kerrinwald picks up a crossbow, they shoot arrows or spells instead.
 
 Stand next to a fallen knight to revive them. Dodge to shake off babies. Hit a red keg, then leave.
@@ -98,6 +120,9 @@ Included here: Cole's eight knight models in `public/assets/knights`, on the Qua
 | File in `public/src` | What it does |
 |---|---|
 | `game.js` | Rules: knights, rats, townspeople, waves, pickups. Tune the `RATS` table to change difficulty |
+| `moves.js` | Combinations, alone and together |
+| `powers.js` | Power-ups, and how often each one turns up (`LOOT`) |
+| `ranks.js` | Levels of rat (`RANKS`), the rats with jobs, when each starts to appear (`muster`), and what they wear |
 | `rats.js` | Draws the horde, and cuts rats in half |
 | `sculpt.js` | The big rats, made entirely in code: the brute, the Dinner Bell and the Lord Mayor. Also the small rats used when there is no art folder |
 | `lobby.js` | Where the knights stand while people choose one |

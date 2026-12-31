@@ -33,7 +33,7 @@ function receive(m) {
   $('hearts').innerHTML = Array.from({ length: m.max }, (_, i) => `<i style="--f:${Math.max(0, Math.min(1, m.hp - i)) * 100}%"></i>`).join('');
   $('hearts').hidden = m.mode === 'lobby';
   $('spin').classList.toggle('ready', m.ready); $('dodge').classList.toggle('now', m.latched && !m.down);
-  const play = m.mode === 'play'; $('note').textContent = !play ? '' : m.dead ? 'Dead for now. Well done.' : m.down ? 'You are down. Call for help!' : m.latched ? 'Dodge! Baby on board' : '';
+  const play = m.mode === 'play'; $('note').textContent = !play ? '' : m.dead ? 'Dead for now. Well done.' : m.down ? 'You are down. Call for help!' : m.latched ? 'Dodge! Baby on board' : m.has || '';
   $('start').hidden = play; $('start').textContent = { lobby: 'Start the fight', over: m.won ? 'Carry on' : 'Try again', paused: 'Carry on' }[m.mode] || 'Start';
   $('prev').hidden = $('next').hidden = m.mode !== 'lobby' && m.mode !== 'paused';
   $('mode').hidden = m.mode !== 'lobby'; $('mode').textContent = `${m.kind}. Tap to change`;

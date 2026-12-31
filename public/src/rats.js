@@ -124,7 +124,7 @@ function patch(material, tex, verts, colour, flesh, shell) {
 class Horde {
   constructor(baked) {
     const { verts, colors, texture, clips, rest, mat: flesh, index } = baked;
-    this.clips = clips;
+    this.clips = clips; this.pins = baked.pins;
     const g = new THREE.InstancedBufferGeometry();
     const ids = new Float32Array(verts); for (let i = 0; i < verts; i++) ids[i] = i;
     g.setAttribute('position', new THREE.BufferAttribute(rest || new Float32Array(verts * 3), 3));
@@ -148,6 +148,11 @@ class Horde {
     const shell = new Float32Array(N * L), idx = new Uint32Array(tris.length * L); for (let l = 0; l < L; l++) { shell.fill(l + 1, l * N, (l + 1) * N); for (let i = 0; i < tris.length; i++) idx[l * tris.length + i] = tris[i] + l * N; } f.setAttribute('aShell', new THREE.BufferAttribute(shell, 1)); f.setIndex(new THREE.BufferAttribute(idx, 1)); for (const n of ['iAnim', 'iCut', 'iTint']) f.setAttribute(n, g.attributes[n]);
     const m = new THREE.InstancedMesh(f, patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), texture, verts, true, true, true), 1); m.instanceMatrix = this.mesh.instanceMatrix; m.frustumCulled = false; m.receiveShadow = true; m.each = tris.length; return m;
   }
+  // Where something worn on the head or the back goes, for a rat in this pose.
+  pin(where, clip, t, out) {
+    const P = this.pins?.[where], c = this.clips[clip]; if (!P) return null; const f = c.loop ? (((t % 1) + 1) % 1) * c.frames : Math.min(Math.max(t, 0), 1) * (c.frames - 1), a = Math.floor(f) % c.frames, z = c.loop ? (a + 1) % c.frames : Math.min(a + 1, c.frames - 1), k = f - Math.floor(f), A = P[c.start + a].elements, Z = P[c.start + z].elements;
+    for (let i = 0; i < 16; i++) out.elements[i] = A[i] + (Z[i] - A[i]) * k; return out;
+  }
   // clip time is 0..1. Looping clips wrap, the others hold their last frame.
   push(matrix, clip, t, { gore = 0, cut = null, flash = 0, r = 1, g = 1, b = 1 }) {
     if (this.n >= CAPACITY) return;
@@ -169,6 +174,20 @@ class Horde {
 }
 
 export const setFur = (part) => { FUR.layers.value = Math.round(LAYERS * part); };
+
+// The rats are baked to loose points, so hats and backpacks follow a patch of points instead of a bone. Works for any rat
+// that faces +z: the head is the front quarter, the back is the top of the middle.
+function findPins(frames, clips) {
+  const P = frames[clips.idle.start], n = P.length / 3, x = (i) => P[i * 3], y = (i) => P[i * 3 + 1], z = (i) => P[i * 3 + 2], all = [...Array(n).keys()]; let L = 0; for (const i of all) L = Math.max(L, z(i));
+  const make = (ids, size, front) => {
+    const zs = ids.map(z).sort((a, b) => a - b), mid = zs[zs.length >> 1], sets = [ids, ids.filter((i) => z(i) > mid), ids.filter((i) => z(i) <= mid), ids.filter((i) => x(i) > 0), ids.filter((i) => x(i) <= 0)];
+    const pose = (F) => { const [C, f, b, l, r] = sets.map((s) => { const v = new THREE.Vector3(); for (const i of s) { v.x += F[i * 3]; v.y += F[i * 3 + 1]; v.z += F[i * 3 + 2]; } return v.divideScalar(s.length || 1); }), Z = f.sub(b).normalize(), X = l.sub(r), Y = new THREE.Vector3().crossVectors(Z, X).normalize(); X.crossVectors(Y, Z); return new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(C); };
+    const spine = ids.filter((i) => Math.abs(x(i)) < 0.14 * L), top = Math.max(...(spine.length ? spine : ids).map(y)), at = new THREE.Matrix4().makeScale(size, size, size).setPosition(0, top, front ?? pose(P).elements[14]), home = pose(P).invert().multiply(at);
+    return frames.map((F) => pose(F).multiply(home));
+  };
+  const head = all.filter((i) => z(i) > L * 0.55 && z(i) < L * 0.8), back = all.filter((i) => Math.abs(z(i)) < L * 0.35), high = Math.max(...back.map(y)), wide = head.map((i) => Math.abs(x(i))).sort((a, b) => a - b)[Math.floor(head.length * 0.7)];
+  return { head: make(head, Math.max(wide, L * 0.165), L * 0.6), back: make(back.filter((i) => y(i) > high * 0.6), L / 0.75) };
+}
 
 function makeTexture(frames, verts, normals) {
   const rows = Math.ceil(frames.length * verts / WIDTH), data = new Float32Array(rows * WIDTH * 4);
@@ -231,7 +250,7 @@ function bakeFBX(root, clipSet, size, palette) {
       frames.push(out);
     }
   }
-  return { verts, colors, clips, texture: makeTexture(frames, verts) };
+  return { verts, colors, clips, pins: findPins(frames, clips), texture: makeTexture(frames, verts) };
 }
 
 // Moves a sculpted rat with the same skeleton and clips as the others. `pose` steps the skeleton to a
@@ -259,7 +278,7 @@ function bakeSculpt(shape, pose, list = CLIPS, size = 1) { // size: next to the 
       frames.push(out); normals.push(pack);
     }
   }
-  return { verts, colors: col, clips, rest, mat, index: idx, texture: makeTexture(frames, verts, normals) };
+  return { verts, colors: col, clips, pins: list === CLIPS && findPins(frames, clips), rest, mat, index: idx, texture: makeTexture(frames, verts, normals) };
 }
 
 // The jaw and the hanging belly are not in the rig, so they are worked out from the head and spine.
