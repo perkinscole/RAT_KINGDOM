@@ -6,6 +6,8 @@ node_modules/
 *.mp4
 *.mp3
 *.wav
+# Finished films Cole asked to have on the website.
+!/public/assets/film/*.mp4
 
 # The program that makes online links, downloaded when first used.
 /.helper/

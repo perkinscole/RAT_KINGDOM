@@ -44,8 +44,8 @@ let kind = KINDS.includes(localStorage.ratMode) ? localStorage.ratMode : KINDS[0
 const setKind = (k) => { kind = localStorage.ratMode = k; hud.modes(k); };
 for (const b of document.querySelectorAll('#modes button')) b.addEventListener('click', () => { b.blur(); setKind(b.dataset.kind); });
 let mode = 'title', paused = false, overT = 0, bots = 0;
-const video = $('teaser'), there = async (f) => !hosted && (await fetch('/original/' + f, { method: 'HEAD' })).ok, FILM = 'Opening_Movie.mp4', hasFilm = await there(FILM), hasTeaser = hasFilm || await there('Plague_Teaser.mp4');
-if (hasFilm) { video.src = '/original/' + FILM; video.hidden = false; $('video').classList.add('film'); }
+const video = $('teaser'), there = async (f) => !hosted && (await fetch('/original/' + f, { method: 'HEAD' })).ok, FILM = hosted ? '/assets/film/opening.mp4' : '/original/Opening_Movie.mp4', hasFilm = hosted || await there('Opening_Movie.mp4'), hasTeaser = hasFilm || await there('Plague_Teaser.mp4');
+if (hasFilm) { video.src = FILM; video.hidden = false; $('video').classList.add('film'); }
 
 function go(m) { mode = m; hud.screen(m); hud.black(false); if (m === 'lobby') { hud.lobby(game.players); if (!sound.wantMusic) sound.music(true); } }
 // again: carry on with the story from the last checkpoint.
@@ -76,6 +76,15 @@ function spares(dt) {
     k.root.visible = want; if (want) { k.root.position.set(place(i), 0, 3.6); k.play('Sword_Idle'); k.update(dt); }
   }
 }
+// First, who made it: the Lil Bro Games logo. Then the movie, if there is one. Any press skips one of them.
+const logo = $('maker'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches; let late = 0; // the logo flashes and shakes
+if (!calm) { logo.src = `/assets/film/lil-bro-games${innerHeight * 1.3 > innerWidth ? '-tall' : ''}.mp4`; logo.preload = 'auto'; }
+// Safari only plays a film with sound if a click or key started it, so both are started then. The movie waits, paused.
+const prime = () => { if (mode !== 'title') return; removeEventListener('pointerdown', prime); removeEventListener('keydown', prime); if (!calm) logo.play().catch(() => {}); if (hasTeaser) { video.play().catch(() => {}); video.pause(); } };
+addEventListener('pointerdown', prime); addEventListener('keydown', prime);
+function intro() { if (calm) { afterLogo(); return; } go('video'); $('video').classList.add('maker'); logo.play().catch(afterLogo); late = setTimeout(() => { if (logo.currentTime < 0.05) afterLogo(); }, 3000); }
+function afterLogo() { if (mode !== 'title' && !$('video').classList.contains('maker')) return; clearTimeout(late); logo.pause(); $('video').classList.remove('maker'); if (hasTeaser) startMovie(); else { mode = 'video'; endVideo(); } }
+logo.addEventListener('ended', afterLogo);
 // The opening movie. If the rendered film is in the art folder, that is shown. If not, the movie is played live,
 // in time with the sound of Cole's original teaser.
 let movie = null;
@@ -105,8 +114,8 @@ function frame(dt, t) {
   const menu = input.menu(), wants = input.joiners(), pushing = wants.some((d) => d.kind !== 'phone'), any = input.anyPress || tapped || (pushing && !frame.any); frame.any = pushing;
   if (input.anyPress) sound.unlock();
   if (input.hit('KeyM')) hud.toast(sound.toggle() ? 'Sound off' : 'Sound on');
-  if (mode === 'title' && any) { if (hasTeaser) startMovie(); else go('lobby'); }
-  else if (mode === 'video' && any) endVideo();
+  if (mode === 'title' && any) intro();
+  else if (mode === 'video' && any) { if ($('video').classList.contains('maker')) afterLogo(); else endVideo(); }
   else if (mode === 'lobby') {
     pickKnights(menu.sides); const turn = menu.mode + input.phonePick(); if (turn) setKind(KINDS[(KINDS.indexOf(kind) + turn + KINDS.length) % KINDS.length]);
     if (startEdge && game.players.length) begin(); else for (const d of wants) join(d);
@@ -131,5 +140,5 @@ if (!hordes.real && !hosted) hud.toast('Art folder not found: using the rats and
 let last = performance.now(), was = last, t = 0;
 const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; look.watch(now - was); was = now; frame(dt, t); look.render(scene, camera); online.frame(now); };
 // ?test hands the clock to a script, for automated checks.
-if (params.has('test')) window.rk = { startMovie, movie: () => movie, THREE, hordes, scene, world, phones, game, gore, sound, input, Bot, join, begin, go, setKind, hud, cam, renderer, camera, step: (dt) => { t += dt; frame(dt, t); }, look, online, render: () => { look.render(scene, camera); online.frame(performance.now()); }, mode: () => mode };
+if (params.has('test')) window.rk = { startMovie, intro, movie: () => movie, THREE, hordes, scene, world, phones, game, gore, sound, input, Bot, join, begin, go, setKind, hud, cam, renderer, camera, step: (dt) => { t += dt; frame(dt, t); }, look, online, render: () => { look.render(scene, camera); online.frame(performance.now()); }, mode: () => mode };
 else renderer.setAnimationLoop(loop);
