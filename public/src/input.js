@@ -47,14 +47,14 @@ class Keyboard {
 
 // Presses arrive as running counts, so a tap that starts and ends between two frames is never lost.
 export class PhonePad {
-  constructor(id, send) { this.kind = 'phone'; this.id = 'phone' + id; this.label = 'Phone'; this.patience = 25; this.send = send; this.open = true; this.heard = performance.now(); this.s = { x: 0, y: 0, a: 0, h: 0, b: 0, an: 0, hn: 0, dn: 0, sn: 0, mn: 0, cn: 0 }; this.seen = null; this.starts = 0; this.picks = 0; this.steps = 0; this.last = ''; }
+  constructor(id, send) { this.kind = 'phone'; this.id = 'phone' + id; this.label = 'Phone'; this.patience = 25; this.send = send; this.open = true; this.heard = performance.now(); this.s = { x: 0, y: 0, a: 0, h: 0, b: 0, an: 0, hn: 0, dn: 0, sn: 0, mn: 0, cn: 0 }; this.seen = null; this.starts = 0; this.picks = 0; this.steps = 0; this.last = ''; this.n = 0; }
   receive(m) {
-    const n = (v) => (Number.isFinite(v) ? v : 0); this.heard = performance.now();
+    const n = (v) => (Number.isFinite(v) ? v : 0); this.heard = performance.now(); if (m.n) { if (m.n <= this.n) return; this.n = m.n; } // came by both roads, or late
     const s = { x: n(m.x), y: n(m.y), a: m.a ? 1 : 0, h: m.h ? 1 : 0, b: m.b ? 1 : 0, an: n(m.an), hn: n(m.hn), dn: n(m.dn), sn: n(m.sn), mn: n(m.mn), cn: n(m.cn) }, l = Math.hypot(s.x, s.y); if (l > 1) { s.x /= l; s.y /= l; }
     if (!this.seen) this.seen = { ...s }; if (s.sn !== this.seen.sn) { this.starts++; this.seen.sn = s.sn; } if (s.mn !== this.seen.mn) { this.picks += Math.sign(s.mn - this.seen.mn); this.seen.mn = s.mn; } if (s.cn !== this.seen.cn) { this.steps += Math.sign(s.cn - this.seen.cn); this.seen.cn = s.cn; } this.s = s;
   }
   // A page that reloads starts counting from zero again.
-  rejoin() { this.open = true; this.heard = performance.now(); this.seen = null; this.last = ''; this.s = { ...this.s, x: 0, y: 0, a: 0, h: 0, b: 0 }; }
+  rejoin() { this.open = true; this.n = 0; this.heard = performance.now(); this.seen = null; this.last = ''; this.s = { ...this.s, x: 0, y: 0, a: 0, h: 0, b: 0 }; }
   get silent() { return !this.open || performance.now() - this.heard > 3500; }
   poll() {
     if (this.silent) return { gone: true, mx: 0, mz: 0 };

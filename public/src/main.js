@@ -20,7 +20,7 @@ import { Hud } from './hud.js';
 import { Phones } from './phones.js';
 import { Online } from './online.js';
 import { Look } from './look.js';
-import { clamp, damp, rand } from './util.js';
+import { clamp, damp, rand, hosted } from './util.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game'), params = new URLSearchParams(location.search);
@@ -44,7 +44,7 @@ let kind = KINDS.includes(localStorage.ratMode) ? localStorage.ratMode : KINDS[0
 const setKind = (k) => { kind = localStorage.ratMode = k; hud.modes(k); };
 for (const b of document.querySelectorAll('#modes button')) b.addEventListener('click', () => { b.blur(); setKind(b.dataset.kind); });
 let mode = 'title', paused = false, overT = 0, bots = 0;
-const video = $('teaser'), there = async (f) => (await fetch('/original/' + f, { method: 'HEAD' })).ok, FILM = 'Opening_Movie.mp4', hasFilm = await there(FILM), hasTeaser = hasFilm || await there('Plague_Teaser.mp4');
+const video = $('teaser'), there = async (f) => !hosted && (await fetch('/original/' + f, { method: 'HEAD' })).ok, FILM = 'Opening_Movie.mp4', hasFilm = await there(FILM), hasTeaser = hasFilm || await there('Plague_Teaser.mp4');
 if (hasFilm) { video.src = '/original/' + FILM; video.hidden = false; $('video').classList.add('film'); }
 
 function go(m) { mode = m; hud.screen(m); hud.black(false); if (m === 'lobby') { hud.lobby(game.players); if (!sound.wantMusic) sound.music(true); } }
@@ -127,7 +127,7 @@ function frame(dt, t) {
 }
 
 hud.screen('title'); go('title'); $('loading').hidden = true;
-if (!hordes.real) hud.toast('Art folder not found: using stand-in rats.');
+if (!hordes.real && !hosted) hud.toast('Art folder not found: using the rats and sounds made in code.');
 let last = performance.now(), was = last, t = 0;
 const loop = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; look.watch(now - was); was = now; frame(dt, t); look.render(scene, camera); online.frame(now); };
 // ?test hands the clock to a script, for automated checks.

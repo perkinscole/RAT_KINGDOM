@@ -80,18 +80,18 @@ class Room {
   }
 }
 
-// A server for people on the internet. It offers these few pages and nothing else, so the game files and the art folder
-// can't be reached. visit(role, socket, url) gets the connections; max(role) is the longest message each may send.
+// A server for people on the internet. visit(role, socket, url) gets the connections. On its own it offers these few pages
+// and nothing else. With `site`, a function that may answer a request itself, it can offer more.
 const HTML = 'text/html; charset=utf-8', JS = 'text/javascript', CSS = 'text/css';
 const PAGES = {
   '/play': ['friend.html', HTML], '/friend.js': ['friend.js', JS], '/friend.css': ['friend.css', CSS], '/style.css': ['style.css', CSS], '/vendor/qrcode.js': ['vendor/qrcode.js', JS],
   '/phone': ['phone.html', HTML], '/phone.js': ['phone.js', JS], '/phone.css': ['phone.css', CSS],
 };
-const WORDS = { '/hello': 'rat kingdom', '/': 'Rat Kingdom. Ask whoever is running the game for their link.' };
-function publicServer(roles, visit) {
+function publicServer(roles, visit, site = () => false) {
   const s = http.createServer((req, res) => {
     const p = req.url.split('?')[0], head = { 'Cache-Control': 'no-cache', 'Referrer-Policy': 'no-referrer' };
-    if (Object.hasOwn(WORDS, p)) { res.writeHead(200, { ...head, 'Content-Type': 'text/plain' }); res.end(WORDS[p]); return; }
+    if (p === '/hello') { res.writeHead(200, { ...head, 'Content-Type': 'text/plain' }); res.end('rat kingdom'); return; }
+    if (site(req, res)) return;
     if (!Object.hasOwn(PAGES, p)) { res.writeHead(404); res.end('Not found'); return; }
     fs.readFile(path.join(__dirname, 'public', PAGES[p][0]), (err, data) => { res.writeHead(err ? 404 : 200, { ...head, 'Content-Type': PAGES[p][1] }); res.end(data); });
   });
@@ -104,4 +104,8 @@ function publicServer(roles, visit) {
   return s;
 }
 
-module.exports = { Room, publicServer, accept, refuse, parse, MAX_INTRO };
+// Helpers that tell two computers how to reach each other directly. ICE_SERVERS can add a TURN server for strict networks.
+let ice = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+if (process.env.ICE_SERVERS) try { ice = JSON.parse(process.env.ICE_SERVERS); } catch { console.log('  ICE_SERVERS is not valid JSON, so it was ignored.'); }
+
+module.exports = { Room, publicServer, accept, refuse, parse, MAX_INTRO, ice };

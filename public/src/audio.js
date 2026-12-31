@@ -1,5 +1,6 @@
 // Cole's own sounds and the creature pack when they are there, plus squelches made on the spot.
-import { rand, clamp } from './util.js';
+import { rand, clamp, hosted } from './util.js';
+import { Band } from './band.js';
 
 const O = '/original/', C = '/art/Monsters_Creatures_FREE_Sampler/OGG/';
 // Safari on older Macs cannot decode ogg, so the pack's wav copies are the fallback.
@@ -22,7 +23,9 @@ export class Sound {
     this.musicGain = ctx.createGain(); this.musicGain.gain.value = 0.4; this.musicGain.connect(this.out);
     const n = ctx.sampleRate, b = this.noise = ctx.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     const load = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error('missing'); return ctx.decodeAudioData(await r.arrayBuffer()); };
-    for (const [k, u] of Object.entries(FILES)) load(u).catch(() => load(u.replace('/OGG/', '/WAV/').replace('.ogg', '.wav'))).then((x) => { this.buf[k] = x; if (k === 'music' && this.wantMusic) this.music(true); }).catch(() => {});
+    // No recordings here (always so on the website): the band plays, and every creature is made up on the spot.
+    const alone = () => { this.band = new Band(ctx, this.musicGain); if (this.wantMusic) this.music(true); }; if (hosted) { alone(); return; }
+    for (const [k, u] of Object.entries(FILES)) load(u).catch(() => load(u.replace('/OGG/', '/WAV/').replace('.ogg', '.wav'))).then((x) => { this.buf[k] = x; if (k === 'music' && this.wantMusic) this.music(true); }).catch(() => { if (k === 'music') alone(); });
   }
   // Spoken lines. ready() fetches one early, say() plays it and gives its length in seconds, or 0 if nobody has recorded it.
   ready(name, text) { const k = code(name, text); if (!this.ctx || !this.lines[k]) return null; return (this.told[k] ??= (this.pack ??= fetch(VOICES + 'voices.bin').then((r) => r.arrayBuffer())).then((b) => this.ctx.decodeAudioData(b.slice(this.lines[k][1], this.lines[k][1] + this.lines[k][2]))).catch(() => null)); }
@@ -51,11 +54,19 @@ export class Sound {
   }
   synth(name, v, r, x) {
     if (name === 'miss' || name === 'claw') this.hiss(900 * r, 3200 * r, 0.13, 0.16 * v, 1.5, 'bandpass');
-    else if (name === 'squeak') this.tone(rand(1700, 2400) * r, rand(900, 1500) * r, 0.12, 0.05 * v, 'sawtooth');
-    else if (name === 'hit' || name === 'flesh' || name === 'gob' || name === 'bite') this.squelch(1);
+    else if (name === 'squeak') { const f = rand(1500, 2300) * r, n = 1 + (Math.random() * 2.6 | 0); for (let i = 0; i < n; i++) this.cry(f * rand(0.9, 1.15), f * rand(0.55, 1.35), rand(0.05, 0.12), 0.07 * v, { x, wobble: 38, delay: i * 0.085, q: 3 }); }
+    else if (name === 'scuttle') for (let i = 0; i < 7; i++) this.hiss(rand(2500, 5200), 1500, 0.018, 0.07 * v, 4, 'bandpass', i * rand(0.03, 0.055));
+    else if (name === 'hit' || name === 'flesh' || name === 'gob') this.squelch(1);
+    else if (name === 'bite') { this.hiss(3200, 900, 0.03, 0.4 * v, 3, 'bandpass'); this.hiss(1300, 200, 0.09, 0.4 * v, 5, 'bandpass', 0.025); this.tone(140 * r, 60, 0.08, 0.25 * v); }
     else if (name === 'hurt' || name === 'fall' || name === 'step') this.tone(150 * r, 45, 0.22, 0.5 * v, 'triangle');
-    else if (name === 'roar' || name === 'bossroar') { this.tone(110 * r, 50, 0.9, 0.4 * v, 'sawtooth'); this.hiss(500, 120, 0.9, 0.3 * v); }
+    else if (name === 'roar' || name === 'bossroar') { const big = name === 'bossroar', len = big ? 1.7 : 0.95, f = (big ? 62 : 95) * r; for (const k of [1, 1.013, 1.51]) this.cry(f * k * 1.25, f * k * 0.62, len, 0.3 * v, { x, wobble: big ? 23 : 31, deep: 0.16, q: 1.3, form: big ? [330, 740] : [520, 1150] }); this.hiss(900, 140, len, 0.32 * v, 2, 'bandpass'); }
     else if (name === 'over') [392, 330, 262, 196].forEach((f, i) => this.tone(f, f * 0.97, 0.5, 0.25, 'triangle', i * 0.32));
+  }
+  // An animal voice: a rough tone that wobbles, pushed through a throat.
+  cry(f0, f1, len, vol, { x = 0, wobble = 30, deep = 0.08, delay = 0, q = 2, form = [f0 * 1.6, f0 * 3.1] } = {}) {
+    const { ctx } = this; if (ctx?.state !== 'running') return; const t = ctx.currentTime + delay, o = ctx.createOscillator(), w = ctx.createOscillator(), wg = ctx.createGain(), g = ctx.createGain(), p = ctx.createStereoPanner(); o.type = 'sawtooth'; p.pan.value = clamp((x - this.cx) / 20, -0.8, 0.8);
+    o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); w.frequency.value = wobble * rand(0.85, 1.15); wg.gain.value = f0 * deep; w.connect(wg).connect(o.frequency); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + len * 0.15); g.gain.setValueAtTime(vol, t + len * 0.45); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    for (const [i, hz] of form.entries()) { const b = ctx.createBiquadFilter(), k = ctx.createGain(); b.type = 'bandpass'; b.frequency.value = Math.min(hz, 9000); b.Q.value = q; k.gain.value = i ? 0.7 : 1.4; o.connect(b).connect(k).connect(g); } g.connect(p).connect(this.out); o.start(t); w.start(t); o.stop(t + len); w.stop(t + len);
   }
   twang(x = 0) { if (this.ctx?.state !== 'running') return; this.tone(190, 70, 0.16, 0.45, 'triangle'); this.hiss(2600, 700, 0.12, 0.3, 2, 'bandpass'); void x; }
   // Steel on teeth. A perfectly timed block rings longer.
@@ -79,6 +90,6 @@ export class Sound {
   music(on) {
     this.wantMusic = on; if (!this.ctx) return;
     if (this.song) { try { this.song.stop(); } catch { /* already stopped */ } this.song = null; }
-    if (on && this.buf.music) { const s = this.song = this.ctx.createBufferSource(); s.buffer = this.buf.music; s.loop = true; s.connect(this.musicGain); s.start(); }
+    if (on && this.buf.music) { const s = this.song = this.ctx.createBufferSource(); s.buffer = this.buf.music; s.loop = true; s.connect(this.musicGain); s.start(); } else if (on && this.band) this.song = this.band.play();
   }
 }
