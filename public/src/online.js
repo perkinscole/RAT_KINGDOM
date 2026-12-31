@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { PhonePad } from './input.js';
 import { Mirror } from './mirror.js';
+import { hosted } from './util.js';
 
 const WIDE = 1280, TALL = 720;
 const clean = (s) => String(s || '').replace(/[^\p{L}\p{N} '.-]/gu, '').trim().slice(0, 14);
@@ -66,10 +67,19 @@ export class Online {
     if (this.state.state === 'off' || this.state.state === 'error') this.near.send({ t: 'online' });
     else if (this.shown === 'on') navigator.clipboard.writeText(this.state.url).then(() => { this.copied = true; this.draw(); }).catch(() => prompt('Copy this link', this.state.url));
   }
+  // On the website, every game is open to friends from the start. The secret makes this browser's link the same every time. A
+  // second game in the same browser gets a link of its own.
+  async host() {
+    const fresh = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
+    const main = await new Promise((r) => { if (!navigator.locks) r(true); else navigator.locks.request('rat-host', { ifAvailable: true }, (l) => { r(!!l); return l && new Promise(() => {}); }).catch(() => r(true)); });
+    let secret = fresh(); try { const s = main ? localStorage : sessionStorage; secret = s.ratHost ||= secret; } catch { /* private window */ }
+    const room = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret)))].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 24);
+    this.status({ state: 'on', door: location.origin.replace(/^http/, 'ws'), secret, url: `${location.origin}/play?k=${room}` }); return `${location.origin}/phone?k=${room}`;
+  }
   status(m) {
     if (this.door && !m.door) return; // the front door stays open even if this computer's own server restarts
     if (m.state === 'on' && this.state.state === 'warm') this.onReady?.(); if (m.state !== this.state.state) this.copied = false; this.state = m; if (m.ice) this.ice = m.ice;
-    if (m.door && !this.door) { let told = false; this.door = this.openDoor(m.door, m.secret, (up) => { this.through = up; if (up && !told) { told = true; this.onReady?.(); } this.draw(); }); }
+    if (m.door && !this.door) { let told = false; this.door = this.openDoor(m.door, () => ({ t: 'host', secret: m.secret, code: this.code }), (up, o) => { this.through = up; if (up) { this.code = o.code; if (o.ice) this.ice = o.ice; } if (up && !told) { told = true; if (!hosted) this.onReady?.(); } this.draw(); }); }
     this.draw();
   }
   get shown() { return this.door && !this.through ? 'lost' : this.state.state; }
@@ -77,7 +87,7 @@ export class Online {
   get up() { return [...this.friends.values()].filter((f) => f.up); }
   draw() {
     const n = this.up.length, who = n ? `${n} ${n === 1 ? 'screen' : 'screens'} connected. ` : '', s = this.state;
-    const [a, b] = { off: ['Play with friends online', 'Click for a link that works from anywhere'], download: ['Getting ready', 'Downloading a small helper. Only happens once.'], start: ['Getting a link', 'This takes a few seconds'], warm: ['Link warming up', 'Often 5 to 20 minutes. Play on, and you will be told when it is ready.'], wake: ['Opening the front door', 'Can take a minute if it has been asleep. Play on.'], lost: ['Connecting', 'Reaching the front door'], on: [this.copied ? 'Link copied' : 'Copy the online link', who + (this.copied ? 'Send it to your friends. Click to copy it again.' : s.unsure ? 'It may need 20 minutes before it opens.' : 'Click, then send it to your friends.')], error: ['No online link', s.why] }[this.shown] || ['', ''];
+    const [a, b] = { off: ['Play with friends online', 'Click for a link that works from anywhere'], download: ['Getting ready', 'Downloading a small helper. Only happens once.'], start: ['Getting a link', 'This takes a few seconds'], warm: ['Link warming up', 'Often 5 to 20 minutes. Play on, and you will be told when it is ready.'], wake: ['Opening the front door', 'Can take a minute if it has been asleep. Play on.'], lost: ['Connecting', 'Reaching the front door'], on: [this.copied ? 'Link copied' : this.code ? `Invite friends: ${this.code}` : 'Copy the online link', who + (this.code ? `They enter that code at ${new URL(s.url).host}. ${this.copied ? 'Or send them the link you copied.' : 'Or click to copy a link.'}` : this.copied ? 'Send it to your friends. Click to copy it again.' : s.unsure ? 'It may need 20 minutes before it opens.' : 'Click, then send it to your friends.')], error: ['No online link', s.why] }[this.shown] || ['', ''];
     for (const x of this.boxes) { x.children[0].textContent = a; x.children[1].textContent = b; }
   }
   hear(id, m, line) {

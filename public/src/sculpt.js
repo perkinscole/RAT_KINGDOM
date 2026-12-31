@@ -291,4 +291,30 @@ function queenMother() {
   return q.jaws({ fangs: 10, long: 1.1 }).nose().whiskers(6).ear(1, 16, 69, 58, 11, 0.3, false).ear(-1, -16, 69, 58, 11, 0.5, true).paws(C('#c98a7c')).tail(C('#c98a80'), 1.2).done();
 }
 
+// The small ones, in the same proportions but with far fewer triangles, because there can be hundreds of them.
+function vermin(seed, { hide, belly, skin, fat = 0.5, eyes = '#e0480f', eye = 5.2, naked = false, spines = 0 }) {
+  const q = new Sculpt(seed), pale = C(skin);
+  q.ball(0, 55, -34, 26, 27, 32, 11).ball(0, 60, 0, 23, 24, 34, 12).ball(0, 58, 32, 19, 20, 20, 10).limb([0, 59, 38], [0, 59, 64], 17, 14, 9); if (fat) q.ball(0, 42, -10, 24 * fat + 10, 20 * fat + 6, 34, 12);
+  q.ball(0, 61, 68, 17, 15, 17, 8).limb([0, 57, 76], [0, 53, 104], 12, 6.5, 6).limb([0, 45, 62], [0, 42, 94], 8, 5.5, 4).hole(0, 47.5, 93, 7, 2.6, 16, 2).spot(0, 47, 93, 12, GUM, 0.95, 0.4, 0.2).spot(0, 54, 106, 10, pale, 0.6);
+  for (const s of [-1, 1]) {
+    q.ball(s * 23, 44, -40, 14, 19, 18, 9).limb([s * 28, 30, -44], [s * 29, 18, -65], 9.5, 7).limb([s * 29, 18, -65], [s * 28, 7, -70], 7, 6, 4).limb([s * 28, 5, -72], [s * 31, 4, -50], 6, 6, 4);
+    q.ball(s * 18, 50, 35, 12, 15, 13, 9).limb([s * 21, 40, 35], [s * 23, 26, 27], 9, 7).limb([s * 23, 26, 27], [s * 22, 8, 29], 7, 6, 4).limb([s * 22, 5, 28], [s * 23, 4, 42], 6, 6, 4); q.spot(s * 29, 6, -62, 19, pale, 0.35).spot(s * 23, 6, 34, 17, pale, 0.35);
+  }
+  q.grow(C(hide), C(belly), { step: 5.5, lo: [-55, -4, -92], n: [21, 20, 40] });
+  for (const s of [-1, 1]) {
+    q.tooth(V(s * 2.4, 50, 104), V(s * 1.6, 36, 105), 2.7, 'headx', V(0, 0, 3)).tooth(V(s * 2, 42, 95), V(s * 2, 51, 99), 1.9, 'jaw', V(0, 0, 2)).ear(s, s * 14, 70, 58, naked ? 8 : 12.5, naked ? 0 : 0.3, s > 0 && !naked);
+    if (naked) q.put(new THREE.SphereGeometry(4.5, 7, 5).translate(s * 12, 64, 79), C('#4a1c30'), 'headx', 0.9); else q.eye(s * 12, 65, 79, eye, [s * 0.7, 0.15, 0.85], { iris: eyes, glow: 0.6 });
+    for (const [x, z, bone] of [[23, 40, 'foot_dupli_001'], [30, -52, 'foot']]) for (let i = 0; i < 3; i++) { const a = (i - 1) * 0.42 + s * 0.12, e = V(s * x + Math.sin(a) * 5, 4, z + Math.cos(a) * 4); q.spike(e, e.clone().add(V(Math.sin(a) * 11, -3, Math.cos(a) * 12)), 2.4, (v) => pale.clone().lerp(CLAW, smooth(2, 8, v.distanceTo(e))), bone + (s > 0 ? 'l' : 'r'), { sides: 4, steps: 2, bend: V(0, 3, 0) }); }
+  }
+  q.put(new THREE.SphereGeometry(4.6, 7, 5).translate(0, 56, 109), C('#b0525a'), 'headx', 1); if (!naked) q.whiskers(3);
+  q.tube(TAIL, (t) => (naked ? 6 : 8.5) * (1 - t) ** 0.8 + 1.2, (v) => pale.clone().multiplyScalar(0.75 + 0.35 * noise(v.x * 0.3, v.y * 0.3, v.z * 0.5)), null, { sides: 6, steps: 22, wet: 0.4 });
+  for (let i = 0; i < spines; i++) { const z = q.r(-52, 34), a = q.r(-1.15, 1.15), p = q.surface(V(Math.sin(a) * 110, 52 + Math.cos(a) * 110, z), V(0, 52, z)), o = V(p.x, p.y - 52, 0).normalize(), l = q.r(17, 33) * (1 - Math.abs(a) * 0.25); p.addScaledVector(o, -2); q.spike(p, p.clone().addScaledVector(o, l).add(V(0, 0, -l * 0.55)), 2.5, (v) => C('#2a1c18').lerp(C('#d9cfae'), smooth(l * 0.25, l, v.distanceTo(p))), null, { sides: 4, steps: 2, wet: 0.6 }); }
+  return naked ? q.done() : q.fur(spines ? 60 : 130, [8, 17], C(hide).multiplyScalar(1.7), (p, o) => o.y > -0.3 && p.z < 60).done();
+}
+export const SMALL = {
+  rat: () => vermin(5, { hide: '#4a3d33', belly: '#8d7262', skin: '#b87a6c' }),
+  spikey: () => vermin(8, { hide: '#2b2630', belly: '#5f4d52', skin: '#8f5a60', fat: 0.8, eyes: '#e8c020', spines: 46 }),
+  baby: () => vermin(3, { hide: '#dba191', belly: '#eebcac', skin: '#e39a90', fat: 1.1, naked: true }),
+};
+
 export const BIG = { monster: brute, dinnerbell: dinnerBell, mayor: lordMayor, queen: queenMother };

@@ -23,8 +23,10 @@ function connect() {
 }
 function receive(m) {
   if (m.t === 'bye') { stopped = true; message(WORDS[m.reason] || WORDS.bad, m.reason === 'full' || m.reason === 'moved'); return; }
+  if (m.t === 'rtc') { shortcut(m); return; }
+  if ((m.t === 'me' || m.t === 'wait') && isSecureContext && window.RTCPeerConnection && ws.asked !== true) { ws.asked = true; shortcut(); }
   if (m.t === 'buzz') { navigator.vibrate?.(m.ms); return; }
-  if (m.t === 'nogame') { message('The game is not open. It will connect when it is.'); return; }
+  if (m.t === 'nogame') { line = null; ws.asked = false; message('The game is not open. It will connect when it is.'); return; }
   if (m.t === 'wait') { me = null; $('prev').hidden = $('next').hidden = $('start').hidden = $('mode').hidden = $('pad').hidden = true; message(m.full ? 'All four knights are taken. You are next.' : 'Waiting for the lobby.'); return; }
   if (m.t !== 'me') return;
   me = m; message(''); $('pad').hidden = false; document.documentElement.style.setProperty('--c', m.color); $('name').textContent = m.name;
@@ -36,7 +38,22 @@ function receive(m) {
   $('prev').hidden = $('next').hidden = m.mode !== 'lobby' && m.mode !== 'paused';
   $('mode').hidden = m.mode !== 'lobby'; $('mode').textContent = `${m.kind}. Tap to change`;
 }
-const send = () => { if (ws?.readyState === 1) { ws.send(JSON.stringify(s)); lastSent = performance.now(); dirty = false; } };
+// Presses go by the direct line when there is one, and by way of the server now and then as well, so losing either is harmless.
+let count = 0, viaServer = 0, line = null, pc = null;
+const send = () => {
+  if (ws?.readyState !== 1) return; const now = performance.now(), m = JSON.stringify({ ...s, n: ++count }), quick = line?.readyState === 'open';
+  if (quick) line.send(m); if (!quick || now - viaServer > 800) { ws.send(m); viaServer = now; } lastSent = now; dirty = false;
+};
+const STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+async function shortcut(m) {
+  try {
+    if (!m) {
+      pc?.close(); const p = pc = new RTCPeerConnection({ iceServers: STUN }); p.early = []; line = p.createDataChannel('keys', { ordered: false, maxRetransmits: 0 });
+      p.onicecandidate = (e) => { if (e.candidate && p === pc && ws.readyState === 1) ws.send(JSON.stringify({ rtc: { c: e.candidate } })); };
+      await p.setLocalDescription(); ws.send(JSON.stringify({ rtc: { d: p.localDescription } }));
+    } else if (m.d) { await pc.setRemoteDescription(m.d); for (const c of pc.early.splice(0)) await pc.addIceCandidate(c); } else if (m.c) { if (pc.remoteDescription) await pc.addIceCandidate(m.c); else pc.early.push(m.c); }
+  } catch { /* the server way still works */ }
+}
 (function loop() { if (dirty) send(); requestAnimationFrame(loop); })();
 setInterval(() => { if (performance.now() - lastSent > 900) send(); }, 300);
 

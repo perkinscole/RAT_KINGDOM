@@ -1,4 +1,4 @@
-# The front door for online play, on Render's free plan. See "A link that never changes" in the README.
+# The public home of the game, on Render's free plan. See "Your own website" in the README.
 services:
   - type: web
     name: rat-kingdom
@@ -9,5 +9,5 @@ services:
     startCommand: node door.js
     healthCheckPath: /hello
     autoDeployTrigger: commit
-    buildFilter: # changes to the game itself don't restart it
-      paths: [door.js, room.js, render.yaml, public/friend.*, public/phone.*, public/style.css, public/vendor/qrcode.js]
+    buildFilter:
+      paths: [door.js, room.js, site.js, render.yaml, public/**]

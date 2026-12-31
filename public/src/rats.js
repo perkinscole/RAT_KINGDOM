@@ -2,10 +2,11 @@
 // of rats, corpses and half-rats cost one draw call per kind instead of one skeleton each.
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
-import { BIG, BONE_NAMES, HINGE, BELLY } from './sculpt.js';
+import { BIG, SMALL, BONE_NAMES, HINGE, BELLY } from './sculpt.js';
+import { hosted } from './util.js';
 import { ratKing, kingPose, KING_CLIPS } from './ratking.js';
 
-const SCALE = 0.0075; // the rat files are in centimetres, and these are big rats
+const smoothstep = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b), SCALE = 0.0075; // the rat files are in centimetres, and these are big rats
 const LAYERS = 9; // of fur, at most
 const CAPACITY = 420, WIDTH = 2048; // WIDTH is how many vertices fit on one row of the animation texture
 export const KINDS = ['baby', 'rat', 'spikey', 'monster'];
@@ -139,7 +140,7 @@ class Horde {
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
-    this.n = 0; if (index) this.fur = this.grow(g, texture, verts, flesh, index);
+    this.n = 0; if (index && !baked.bald) this.fur = this.grow(g, texture, verts, flesh, index);
   }
   grow(g, texture, verts, flesh, index) {
     const at = new Map(), tris = []; for (let i = 0; i < index.length; i += 3) { let a = 0; for (let j = 0; j < 3; j++) { const v = index[i + j]; if (flesh[v * 3 + 2] > 0.5 && flesh[v * 3] < 0.36) a++; } if (a < 3) continue; for (let j = 0; j < 3; j++) { const v = index[i + j]; if (!at.has(v)) at.set(v, at.size); tris.push(at.get(v)); } }
@@ -235,7 +236,7 @@ function bakeFBX(root, clipSet, size, palette) {
 
 // Moves a sculpted rat with the same skeleton and clips as the others. `pose` steps the skeleton to a
 // frame and returns one matrix per bone, measured from the resting pose.
-function bakeSculpt(shape, pose, list = CLIPS) {
+function bakeSculpt(shape, pose, list = CLIPS, size = 1) { // size: next to the brute, whose skeleton the sculptures are measured on
   const { pos, col, mat, idx, bones, w } = shape, verts = pos.length / 3, frames = [], normals = [], clips = {}, rest = pos.map((v) => v * SCALE), nor = new Float32Array(verts * 3);
   for (const [name, spec] of Object.entries(list)) {
     clips[name] = { start: frames.length, frames: spec.frames, loop: !!spec.loop };
@@ -244,7 +245,7 @@ function bakeSculpt(shape, pose, list = CLIPS) {
       for (let i = 0; i < verts; i++) {
         const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]; let X = 0, Y = 0, Z = 0;
         for (let j = i * 4; j < i * 4 + 4; j++) { const k = w[j]; if (!k) continue; const e = M[bones[j]].elements; X += k * (e[0] * x + e[4] * y + e[8] * z + e[12]); Y += k * (e[1] * x + e[5] * y + e[9] * z + e[13]); Z += k * (e[2] * x + e[6] * y + e[10] * z + e[14]); }
-        out[i * 3] = X * SCALE; out[i * 3 + 1] = Y * SCALE; out[i * 3 + 2] = Z * SCALE;
+        out[i * 3] = X * SCALE * size; out[i * 3 + 1] = Y * SCALE * size; out[i * 3 + 2] = Z * SCALE * size;
       }
       for (let t = 0; t < idx.length; t += 3) {
         const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3, ux = out[b] - out[a], uy = out[b + 1] - out[a + 1], uz = out[b + 2] - out[a + 2], vx = out[c] - out[a], vy = out[c + 1] - out[a + 1], vz = out[c + 2] - out[a + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
@@ -277,62 +278,32 @@ function rigPose(root, clipSet, size) {
   };
 }
 
-// No art folder, no skeleton: swing the legs, wag the tail, rear up, fall over.
+// No art folder, no skeleton: a bounding run, a lashing tail, a lunge, a flinch, and a roll onto the back.
 function plainPose(name, f, spec) {
-  const t = f / (spec.loop ? spec.frames : spec.frames - 1), w = t * Math.PI * 2, spin = (x, y, z, rx, ry, rz) => new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz))).multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z));
-  const all = name === 'attack' ? spin(0, 10, -50, -Math.sin(t * Math.PI) * 0.6, 0, 0) : name === 'dead' ? spin(0, 38, 0, 0, 0, t * Math.PI * 0.9) : new THREE.Matrix4().makeTranslation(0, name === 'run' ? Math.abs(Math.sin(w)) * 6 : 0, 0);
+  const t = f / (spec.loop ? spec.frames : spec.frames - 1), w = t * Math.PI * 2, run = name === 'run', spin = (x, y, z, rx, ry = 0, rz = 0) => new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz))).multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z));
+  const pop = Math.sin(t * Math.PI), wind = smoothstep(0, 0.35, t) - smoothstep(0.35, 0.55, t) * 1.5 + smoothstep(0.6, 1, t) * 0.5, over = smoothstep(0, 0.75, t); // wind: back, then forward, then home
+  const all = new THREE.Matrix4(); if (run) all.makeTranslation(0, Math.max(0, Math.sin(w + 0.6)) * 11, 0).multiply(spin(0, 40, 0, Math.sin(w) * 0.13));
+  else if (name === 'attack') all.makeTranslation(0, 0, wind < 0 ? -wind * 40 : -wind * 14).multiply(spin(0, 8, -60, -wind * 0.55)); else if (name === 'hit') all.makeTranslation(0, pop * 8, -pop * 14).multiply(spin(0, 30, 0, -pop * 0.25, pop * 0.35, pop * 0.2));
+  else if (name === 'dead') all.makeTranslation(0, Math.sin(over * Math.PI) * 30 - over * 16, 0).multiply(spin(0, 46, 0, 0, over * 0.5, over * 2.75)); else all.makeTranslation(0, Math.sin(w) * 1.2, 0);
+  // Bend the back between hips and shoulders, so a run reads as a gallop.
+  const arch = run ? Math.sin(w + 0.9) * 0.2 : name === 'dead' ? over * 0.25 : 0, hips = all.clone().multiply(spin(0, 60, -10, arch)), chest = all.clone().multiply(spin(0, 60, 10, -arch)), head = chest.clone().multiply(spin(0, 58, 50, run ? Math.sin(w + 2) * 0.14 : name === 'attack' ? wind * 0.4 : name === 'dead' ? over * 0.5 : Math.sin(w) * 0.06, name === 'idle' ? Math.sin(w) * 0.16 : 0));
+  let tail = hips.clone(); const tails = [[48.5, -61], [43, -93], [30, -122], [27, -154], [25, -186.5], [28, -218]].map(([y, z], i) => (tail = tail.clone().multiply(spin(0, y, z, run ? Math.sin(w - i * 0.8) * 0.12 : name === 'dead' ? over * 0.12 : 0, Math.sin(w * (spec.loop ? 1 : 0.5) - i * 0.9) * (run ? 0.16 : 0.1)))));
   const M = BONE_NAMES.slice(0, -2).map((n) => {
-    const m = all.clone(); if (n.startsWith('c_tail')) return m.multiply(spin(0, 48, -61, 0, Math.sin(w + +n[8]) * 0.12, 0)); const front = n.includes('dupli'), leg = /thigh|leg|foot/.test(n);
-    return leg && name === 'run' ? m.multiply(spin(0, 48, front ? 38 : -36, Math.sin(w) * 0.5 * (n.endsWith('l') === front ? 1 : -1), 0, 0)) : m;
+    if (n.startsWith('c_tail')) return tails[+n[8]] || tail; const front = n.includes('dupli');
+    if (/thigh|leg|foot/.test(n)) {
+      const left = n.endsWith('l'), ph = w + (front ? 2.5 : 0) + (left ? 0.45 : 0), curl = name === 'dead' ? over * (front ? 0.7 : -0.6) : name === 'attack' && front ? wind * 1.1 : 0, x = (left ? 1 : -1) * (front ? 22 : 30);
+      const m = (front ? chest : hips).clone().multiply(spin(x, front ? 46 : 44, front ? 36 : -38, (run ? -Math.sin(ph) * 0.62 : 0) - curl)); if (/^(c_thigh)/.test(n)) return m;
+      m.multiply(spin(x, front ? 30 : 32, front ? 27 : -43, run ? Math.max(0, Math.cos(ph)) * (front ? -0.7 : 0.75) : curl * 0.8)); return /^foot|^leg/.test(n) && !front ? m.multiply(spin(x, 18, -66, run ? -Math.max(0, Math.cos(ph)) * 0.6 : 0)) : m;
+    }
+    return (n === 'rootx' ? hips : n === 'headx' ? head : n === 'neckx' ? chest : n === 'spine_02x' ? all : chest).clone();
   });
   M.push(...extras(name, f, spec, (n) => M[BONE_NAMES.indexOf(n)])); return M;
-}
-
-// Used when the art folder is missing, so the code on GitHub still runs on its own.
-function bakeStandIn(kind) {
-  const parts = [];
-  const add = (geo, color, part, m) => { const g = (geo.index ? geo.toNonIndexed() : geo).applyMatrix4(m); parts.push({ g, c: new THREE.Color(color), part }); };
-  const M = (x, y, z, rx = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, 0)), new THREE.Vector3(sx, sy, sz));
-  const fur = { baby: '#d99a7c', rat: '#3a302a', spikey: '#241f24', monster: '#25304f' }[kind], skin = '#d99a7c';
-  add(new THREE.IcosahedronGeometry(0.25, 1), fur, 'body', M(0, 0.3, 0, 0, 0.9, 0.85, 1.7));
-  add(new THREE.ConeGeometry(0.17, 0.42, 7), fur, 'body', M(0, 0.32, 0.55, Math.PI / 2));
-  add(new THREE.IcosahedronGeometry(0.05), skin, 'body', M(0, 0.32, 0.77));
-  for (const s of [-1, 1]) {
-    add(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 7), skin, 'body', M(0.14 * s, 0.47, 0.4, 1.2));
-    add(new THREE.BoxGeometry(0.07, 0.2, 0.09), skin, 'legA', M(0.15 * s, 0.1, 0.25 * s));
-    add(new THREE.BoxGeometry(0.07, 0.2, 0.09), skin, 'legB', M(0.15 * s, 0.1, -0.25 * s));
-  }
-  add(new THREE.ConeGeometry(0.05, 0.9, 5), skin, 'tail', M(0, 0.28, -0.85, -Math.PI / 2));
-  if (kind === 'spikey' || kind === 'monster') for (let i = 0; i < 9; i++) add(new THREE.ConeGeometry(0.06, 0.28, 4), '#8d8577', 'body', M(((i % 3) - 1) * 0.13, 0.55, (((i / 3) | 0) - 1) * 0.25, -0.5));
-  const verts = parts.reduce((n, p) => n + p.g.attributes.position.count, 0), colors = new Float32Array(verts * 3);
-  let k = 0; for (const p of parts) for (let i = 0; i < p.g.attributes.position.count; i++) { colors.set([p.c.r, p.c.g, p.c.b], k); k += 3; }
-  const frames = [], clips = {}, v = new THREE.Vector3();
-  for (const [name, spec] of Object.entries(CLIPS)) {
-    clips[name] = { start: frames.length, frames: spec.frames, loop: !!spec.loop };
-    for (let f = 0; f < spec.frames; f++) {
-      const t = f / (spec.loop ? spec.frames : spec.frames - 1), w = t * Math.PI * 2, out = new Float32Array(verts * 3);
-      let o = 0;
-      for (const p of parts) {
-        const a = p.g.attributes.position;
-        for (let i = 0; i < a.count; i++) {
-          v.fromBufferAttribute(a, i);
-          if (name === 'run') { if (p.part === 'legA') v.z += Math.sin(w) * 0.15; if (p.part === 'legB') v.z -= Math.sin(w) * 0.15; v.y += Math.abs(Math.sin(w)) * 0.05; }
-          if (p.part === 'tail') v.x += Math.sin(w + v.z * 4) * 0.12 * (-v.z - 0.4);
-          if (name === 'attack') { const r = Math.sin(t * Math.PI) * 0.6; v.set(v.x, v.y * Math.cos(r) + (v.z + 0.4) * Math.sin(r), v.z); }
-          if (name === 'dead') { const r = t * Math.PI; const y = v.y - 0.25; v.set(v.x * Math.cos(r) - y * Math.sin(r), v.x * Math.sin(r) + y * Math.cos(r) + 0.25, v.z); }
-          v.multiplyScalar(SIZE[kind]); out[o++] = v.x; out[o++] = v.y; out[o++] = v.z;
-        }
-      }
-      frames.push(out);
-    }
-  }
-  return { verts, colors, clips, texture: makeTexture(frames, verts) };
 }
 
 export async function loadRats(scene, onProgress) {
   let baked = {}, real = true, pose = plainPose;
   try {
-    const loader = new FBXLoader(), warn = console.warn;
+    if (hosted) throw 'none on the website'; const loader = new FBXLoader(), warn = console.warn;
     console.warn = () => {}; // the files carry more bone weights than needed, and the loader says so for each one
     try {
       const palette = await samplePalette(), clipSet = {};
@@ -340,8 +311,8 @@ export async function loadRats(scene, onProgress) {
       for (const k of KINDS) { const root = await loader.loadAsync(url(FILES[k])); if (!BIG[k]) baked[k] = bakeFBX(root, clipSet, SIZE[k], palette); else pose = rigPose(root, clipSet, SIZE[k]); onProgress?.(); }
     } finally { console.warn = warn; }
   } catch (e) {
-    console.info('Rat models not found, using stand-ins.', e.message || e);
-    real = false; pose = plainPose; baked = {}; for (const k of KINDS) if (!BIG[k]) baked[k] = bakeStandIn(k);
+    console.info('Using the small rats made in code:', e.message || e);
+    real = false; pose = plainPose; baked = {}; for (const k of KINDS) if (!BIG[k]) { baked[k] = bakeSculpt(SMALL[k](), pose, CLIPS, SIZE[k] / SIZE.monster); baked[k].bald = true; onProgress?.(); await new Promise((r) => setTimeout(r)); }
   }
   for (const k in BIG) { baked[k] = bakeSculpt(BIG[k](), pose); await new Promise((r) => setTimeout(r)); }
   baked.ratking = bakeSculpt(ratKing(), kingPose(), KING_CLIPS);

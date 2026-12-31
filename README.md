@@ -1,6 +1,6 @@
 # Rat Kingdom
 
-Co-op rat slaughter for one to four knights, on one screen or over the internet. It runs in a browser from your own computer.
+Co-op rat slaughter for one to four knights, on one screen or over the internet. It runs in a browser, from its own website or from your own computer.
 
 - **Story, chapter one:** The Outskirts. Save the turnip farmers, guard a nervous carpenter, get people out of a burning barn, and beat the rat that stole the chapel bell.
 - **Story, chapter two:** The City. Fetch families from behind the red doors and walk them to your Order's hall, shut the drains, push a cart of cheese and gunpowder, and meet the Lord Mayor.
@@ -10,7 +10,17 @@ Co-op rat slaughter for one to four knights, on one screen or over the internet.
 
 In the story, falling sends you back to the start of the current stretch, not the whole chapter.
 
-## Play
+## Play on the website
+
+Open the site ([Cole's](https://rat-kingdom.onrender.com)), and choose **Play or host a game**. Nothing to install, and nobody else's computer has to be on. The lobby shows a five-letter code. Friends open the same site and type the code, or use the link you copy from the lobby. Anyone can host, and several games can run at once.
+
+The game runs in the host's browser, so the host needs a reasonable computer and has to keep the game's tab in front. When the host leaves, the game ends.
+
+The website has no licensed art. Its small rats, creature sounds and music are made in code, and there is no opening movie. Everything else is the same.
+
+## Play from your own computer
+
+This way uses your own art folder: the original rat models, sounds, music and opening movie.
 
 You need [Node.js](https://nodejs.org) 18 or newer. There is nothing else to install.
 
@@ -60,23 +70,24 @@ Four knights is still the limit, counting everyone, and up to four screens can w
 
 Friends can reach the viewing page and the phone controller, nothing else. The game files and the art folder stay on your computer.
 
-### A link that never changes
+### Your own website
 
-Put a small "front door" on [Render](https://render.com), which is free. It only introduces friends to your game. The game still runs on your computer, so that has to be on.
+`render.yaml` puts the game on [Render](https://render.com), on the free plan.
 
-1. Open [this setup page](https://render.com/deploy?repo=https://github.com/perkinscole/RAT_KINGDOM), sign in, and create the service. `render.yaml` fills in the settings.
-2. Copy the service's address, which looks like `https://rat-kingdom.onrender.com`.
-3. Put that address in a file called `door.txt` in this folder, and start the game again.
+1. Open [this setup page](https://render.com/deploy?repo=https://github.com/perkinscole/RAT_KINGDOM), sign in, and create the service.
+2. The address it gives you, like `https://rat-kingdom.onrender.com`, is the game. New versions go live when they reach `main`.
 
-**Play with friends online** now gives the same link every time. Friends can open it early and wait for you. A free service sleeps after 15 quiet minutes and takes about a minute to wake. To get a new link, because the old one got around, delete `.helper/door-secret`.
+A free service sleeps after 15 quiet minutes and takes about a minute to wake. Render's free plan includes 5 GB of traffic a month, and a first visit to the game uses roughly 17 MB, so about 300 new players a month. Watching a friend's game uses almost none, because the video doesn't go through the site.
 
-### Without a front door
+A game on your own computer can use the site for its link too: put the address in a file called `door.txt` in this folder. **Play with friends online** then gives the same link every time. To get a new link, delete `.helper/door-secret`.
 
-With no `door.txt`, or if the front door doesn't answer, the game makes a temporary link that works until you close it. The first time, it downloads Cloudflare's `cloudflared` program (about 20 MB) into `.helper` and checks it. It uses a free Cloudflare quick tunnel, which has no uptime guarantee and is slow to switch on at the moment, often 5 to 20 minutes, so ask for it early.
+### Without a website
+
+With no `door.txt`, or if the site doesn't answer, the game makes a temporary link that works until you close it. The first time, it downloads Cloudflare's `cloudflared` program (about 20 MB) into `.helper` and checks it. It uses a free Cloudflare quick tunnel, which has no uptime guarantee and is slow to switch on at the moment, often 5 to 20 minutes, so ask for it early.
 
 ## Art
 
-The rat models, music and creature sounds are **not in this repository**, because their licences do not allow sharing them or came without one. The game reads them from the folder that contains `Characters`: either the folder this one sits in, `./art`, or wherever `ART_DIR` points. Newer versions of the knights in `Characters/Web Characters/models` are used in place of the ones in `public/assets/knights`. Without the folder it uses stand-in small rats and made-up sounds. The big rats are made in code, so they always look right.
+The rat models, music and creature sounds are **not in this repository**, because their licences do not allow sharing them or came without one. The game reads them from the folder that contains `Characters`: either the folder this one sits in, `./art`, or wherever `ART_DIR` points. Newer versions of the knights in `Characters/Web Characters/models` are used in place of the ones in `public/assets/knights`. Without the folder, and on the website, it uses small rats, sounds and music made in code. The big rats are always made in code.
 
 The voices in `public/assets/voices` are placeholders made with [Kokoro](https://github.com/hexgrad/kokoro), an open speech model (Apache 2.0). After changing dialogue, run `tools/voices.py` to record the new lines. A line with no recording still shows as text.
 
@@ -88,7 +99,7 @@ Included here: Cole's eight knight models in `public/assets/knights`, on the Qua
 |---|---|
 | `game.js` | Rules: knights, rats, townspeople, waves, pickups. Tune the `RATS` table to change difficulty |
 | `rats.js` | Draws the horde, and cuts rats in half |
-| `sculpt.js` | The big rats, made entirely in code: the brute, the Dinner Bell and the Lord Mayor |
+| `sculpt.js` | The big rats, made entirely in code: the brute, the Dinner Bell and the Lord Mayor. Also the small rats used when there is no art folder |
 | `lobby.js` | Where the knights stand while people choose one |
 | `ratking.js` | The Rat King, who stands like a man, so he uses the knights' skeleton. He turns up at the end of chapter three and is the last boss of chapter four |
 | `gore.js` | Blood, body parts, stains, lens splatter |
@@ -102,6 +113,7 @@ Included here: Cole's eight knight models in `public/assets/knights`, on the Qua
 | `world.js` | Lights, building parts, and the town square |
 | `input.js` | Controllers, keyboard, bots |
 | `phones.js` | The QR code, and messages from phones. The other end is `public/phone.js`, and `relay.js` sits between them |
-| `online.js`, `mirror.js` | Friends elsewhere: live video and sound, a sharp copy of the on-screen words, and their button presses. The other end is `public/friend.js`. In the main folder, `online.js` gets the link, `door.js` is the front door for Render, `tunnel.js` makes the temporary link, and `room.js` passes messages for all of them |
+| `online.js`, `mirror.js` | Friends elsewhere: live video and sound, a sharp copy of the on-screen words, and their button presses. The other end is `public/friend.js`. In the main folder, `online.js` gets the link, `door.js` and `site.js` are the website, `tunnel.js` makes the temporary link, and `room.js` passes messages for all of them |
 | `movie.js` | The opening movie: 17 shots built from the game's own knights, rats and houses, timed to the sound of the original teaser. Skipped if the teaser is not in the art folder. If a rendered `Opening_Movie.mp4` is next to the teaser, that is shown instead (`tools/film/shots.py` renders it, `tools/film/edit.py` cuts it together) |
+| `band.js` | The music on the website, or when there is no art folder |
 | `audio.js`, `hud.js`, `main.js` | Sound, on-screen display, startup and menus |

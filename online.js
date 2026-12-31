@@ -4,12 +4,10 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { print } = require('./door');
-const { publicServer } = require('./room');
+const { publicServer, ice } = require('./room');
 const tunnel = require('./tunnel');
 
 const key = crypto.randomBytes(12).toString('hex');
-let ice = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
-if (process.env.ICE_SERVERS) try { ice = JSON.parse(process.env.ICE_SERVERS); } catch { console.log('  ICE_SERVERS is not valid JSON, so it was ignored.'); }
 
 const read = (f) => { try { return fs.readFileSync(path.join(__dirname, f), 'utf8').trim(); } catch { return ''; } };
 function doorAddress() {

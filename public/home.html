@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0d12"><meta name="description" content="A bloody co-op brawl against a kingdom of rats, for one to four knights. Plays in your browser.">
+<title>Rat Kingdom</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/friend.css">
+</head>
+<body>
+<main id="gate" class="home">
+  <h1>Rat Kingdom</h1><p id="text">Up to four knights against a plague of rats. Bloody, and not for small children.</p>
+  <a class="go" href="/game">Play or host a game</a>
+  <form action="/join"><input name="c" id="c" maxlength="8" placeholder="Game code" autocomplete="off" autocapitalize="characters" spellcheck="false" required aria-label="Game code"><button>Join a friend</button></form>
+  <p class="dim" id="hint">The game runs in your browser. Invite friends from the lobby, or play alone.</p>
+</main>
+<script>
+const no = new URLSearchParams(location.search).get('no');
+if (no) { document.getElementById('text').textContent = no === 'wait' ? 'Too many wrong codes. Try again in ten minutes.' : 'No game has that code. Check it with your friend, and make sure their game is open.'; history.replaceState(null, '', '/'); document.getElementById('c').focus(); }
+if (matchMedia('(hover: none) and (pointer: coarse)').matches) document.getElementById('hint').textContent = 'Hosting works best on a computer. To join a friend, a phone is all you need.';
+</script>
+</body>
+</html>

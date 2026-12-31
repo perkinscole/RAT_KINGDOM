@@ -1,5 +1,6 @@
 // The knights. Cole's own models, from the art folder if they are there so new versions show up at once,
 // or else the copies in assets/knights. If one will not load, it is the public-domain Quaternius mannequin wearing armour modelled here.
+import { hosted } from './util.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Body } from './body.js';
@@ -22,7 +23,7 @@ const POLE = { A: ['Poleaxe_Thrust', 0.42], B: ['Poleaxe_Sweep', 0.4], C: ['Pole
 const models = [], MOVES = ['Sword_Idle', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Roll', 'Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C', 'Hit_Chest', 'Death01', 'LayToIdle', 'Dance_Loop'];
 export async function loadKnights() {
   await Promise.all(ROSTER.map(async ({ name }, i) => {
-    try { const get = (dir) => new GLTFLoader().loadAsync(`${dir}/${name}.glb`), m = await get('/art/Characters/Web%20Characters/models').catch(() => get('assets/knights')), missing = MOVES.filter((c) => !m.animations.some((a) => a.name === c)); if (missing.length || !m.scene.getObjectByName('Weapon')) throw new Error(`it lacks ${missing.join(', ') || 'a Weapon'}`); models[i] = m; }
+    try { const get = (dir) => new GLTFLoader().loadAsync(`${dir}/${name}.glb`), m = await (hosted ? get('assets/knights') : get('/art/Characters/Web%20Characters/models').catch(() => get('assets/knights'))), missing = MOVES.filter((c) => !m.animations.some((a) => a.name === c)); if (missing.length || !m.scene.getObjectByName('Weapon')) throw new Error(`it lacks ${missing.join(', ') || 'a Weapon'}`); models[i] = m; }
     catch (e) { console.info(`No model for ${name}, using the built-in knight.`, e.message || ''); }
   }));
   for (let i = ROSTER.length; i--;) if (ROSTER[i].extra && !models[i]) { ROSTER.splice(i, 1); models.splice(i, 1); }
