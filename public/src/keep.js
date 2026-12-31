@@ -5,6 +5,7 @@ import { moonface } from './look.js';
 import { Kit, barrel, crate, brazier } from './world.js';
 import { KIND, ground, surface, water, shining, carpet } from './surface.js';
 import { seal } from './outskirts.js';
+import { dressCastle } from './layouts.js';
 import { seeded, rand, clamp, damp } from './util.js';
 
 const WEST = -18, EAST = 184, MOAT = { x0: 20, x1: 30 }, ROPES = [{ x: 16.4, z: -5 }, { x: 16.4, z: 5 }], CAGES = [{ x: 46, z: -3.8 }, { x: 57, z: 4 }, { x: 68, z: -3.8 }], KITCHEN = { x: 74, z: -9 };
@@ -98,19 +99,20 @@ export class Keep {
     const dk = new Kit(); dk.box(6.2, 5, 0.3, '#33231a', 0, 2.5, 0); for (const y of [0.8, 2.5, 4.2]) dk.box(6.3, 0.3, 0.1, '#26272b', 0, y, 0.18); for (const s of [-1, 1]) dk.box(0.35, 5.6, 0.08, '#3c3e45', 0, 2.5, 0.24, 0, 0, s * 0.85); dk.box(0.8, 1, 0.2, '#a07a2c', 0, 2.4, 0.3); this.study = dk.mesh(std); this.study.position.set(STUDY.x, 0, -9.9); scene.add(this.study);
 
     for (const [x, z] of [[-8, -8], [10.5, -8], [35.6, -7.4], [51, -8.2], [64.5, -8.2], [77.5, -8], [128, -8], [146, -8], [156.5, -8], [163.5, -8], [175, -8]]) { scene.add(brazier(x, z)); this.fires.push({ x, z, y: 1.25 }); } this.fires.push(this.candle = { x: STUDY.x - 0.85, y: 1.5, z: STUDY.z - 1.4, s: 0.45, lz: 1.6, off: true });
+    this.dress = dressCastle(this, gore, put);
     for (const q of parts) { if (q.k.list.length) scene.add(q.k.mesh(std)); if (q.glow.list.length) { const m = q.glow.mesh(lit); m.castShadow = m.receiveShadow = false; scene.add(m); } }
     this.moon = new THREE.Mesh(new THREE.CircleGeometry(6, 32), moonface(0xd9b6a0)); this.moon.position.set(0, 36, -85); scene.add(this.moon); this.t = 0; this.set();
   }
   // How things stand at the start of a stretch.
   set({ bridge = false, cages = false, hall = false } = {}) {
-    for (const r of this.ropes) { r.hp = r.max; r.broken = bridge; r.mesh.visible = !bridge; } this.down = bridge; this.fall = bridge ? 1 : 0; this.speed = 0; this.narrows[0].half = bridge ? 2.5 : 0;
+    this.dress.reset(); for (const r of this.ropes) { r.hp = r.max; r.broken = bridge; r.mesh.visible = !bridge; } this.down = bridge; this.fall = bridge ? 1 : 0; this.speed = 0; this.narrows[0].half = bridge ? 2.5 : 0;
     for (const c of this.cages) { c.hp = 10; c.gnaw = 0; c.broken = c.down = c.stop.off = cages; c.mesh.visible = !cages; }
     this.doors[0].open = this.doors[0].up = cages ? 1 : 0; this.doors[1].open = this.doors[1].up = hall ? 1 : 0; this.bowls.forEach((b, i) => { b.lit = hall || i === 0; b.heat = 0; }); for (const t of this.torches) t.off = true; this.dark = 0;
     for (const n of this.nests) { n.broken = true; n.mesh.visible = false; } this.unlocked = false; this.study.position.y = 0;
   }
   lay(i, hp) { const n = this.nests[i]; Object.assign(n, { hp, broken: false, grow: 0 }); n.mesh.visible = true; return n; }
   update(dt, game) {
-    this.t += dt; this.moon.position.x = game.view.x + 22;
+    this.dress.update(dt, game); this.t += dt; this.moon.position.x = game.view.x + 22;
     const p = this.water.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.sin(p.getX(i) * 0.9 + this.t * 1.1) * 0.05 + Math.sin(p.getZ(i) * 0.7 - this.t * 0.8) * 0.06); p.needsUpdate = true;
     if (this.down && this.fall < 1) { this.speed += dt * 3.2; this.fall = Math.min(1, this.fall + this.speed * dt); } this.bridge.rotation.z = -(1 - this.fall) * (Math.PI / 2 - 0.06);
     for (const d of this.doors) { d.up = clamp(d.up + (d.open ? dt * 0.8 : 0), 0, 1); d.mesh.position.y = -d.up * 2.9; d.mesh.visible = d.up < 1; }

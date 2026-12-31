@@ -4,6 +4,7 @@ import { moonface } from './look.js';
 import { Kit, house, barrel, crate, brazier } from './world.js';
 import { ground, surface, shining } from './surface.js';
 import { seal } from './outskirts.js';
+import { dressCity } from './layouts.js';
 import { scurry } from './critters.js';
 import { seeded, rand, clamp } from './util.js';
 
@@ -64,6 +65,7 @@ export class City {
     for (const x of [-4.8, 1.6, 8]) this.fires.push({ x: HALL.x + x, y: 1.9, z: HALL.z - 3.2, s: 0.5, lz: 1.5 });
     this.fires.push(this.blaze = { x: BLOCK, y: 0.6, z: -4, s: 1.6, off: true }, this.blaze2 = { x: BLOCK, y: 0.5, z: 5.5, s: 1.3, off: true });
 
+    this.dress = dressCity(this, gore, put, CITY);
     for (const q of parts) { if (q.k.list.length) scene.add(q.k.mesh(std)); if (q.glow.list.length) { const m = q.glow.mesh(lit); m.castShadow = m.receiveShadow = false; scene.add(m); } }
     const moon = new THREE.Mesh(new THREE.CircleGeometry(5, 32), moonface(0xe8e6d2)); this.moon = moon; moon.position.set(0, 34, -80); scene.add(moon);
     for (const [x, z, c] of [[5, 5, '#2a2622'], [22, 6, '#a3622a'], [38, -6, '#8d8a84'], [70, 6, '#2a2622'], [97, -6.5, '#d8cdb2'], [113, 6, '#a3622a']]) { const k = new Kit(); k.add(new THREE.IcosahedronGeometry(0.17, 1).scale(0.8, 0.85, 1.7), c, 0, 0.26, 0); k.add(new THREE.IcosahedronGeometry(0.12, 1), c, 0, 0.42, 0.3); for (const s of [-1, 1]) { k.add(new THREE.ConeGeometry(0.045, 0.1, 4), c, s * 0.06, 0.55, 0.3); for (const f of [-1, 1]) k.box(0.05, 0.2, 0.05, c, s * 0.08, 0.1, f * 0.16); } k.cyl(0.02, 0.03, 0.42, 5, c, 0, 0.48, -0.32, -0.5); const mesh = k.mesh(std); scene.add(mesh); this.cats.push({ x, z, home: [x, z], mesh, yaw: 0, t: 1, vx: 0, vz: 0, peck: 0.15 }); }
@@ -71,10 +73,10 @@ export class City {
   }
   set({ homes = false, shut = false, cart = 90, blown = false } = {}) {
     for (const h of this.homes) { h.open = homes ? 1 : 0; h.opening = homes; } for (const g of this.grates) g.shut = shut ? 1 : 0; for (const g of this.plaza) g.shut = 0; this.cartAt.x = cart; this.cartAt.off = blown; this.cart.visible = !blown; this.wall.visible = !blown; this.blaze.off = this.blaze2.off = !blown;
-    for (const c of this.cats) [c.x, c.z] = c.home;
+    this.dress.reset(); for (const c of this.cats) [c.x, c.z] = c.home;
   }
   update(dt, game) {
-    this.moon.position.x = game.view.x - 24;
+    this.dress.update(dt, game); this.moon.position.x = game.view.x - 24;
     for (const h of this.homes) { if (h.opening) h.open = Math.min(1, h.open + dt * 2); h.door.rotation.y = -h.open * 1.9; }
     for (const g of [...this.grates, ...this.plaza]) { const s = 1 - g.shut; g.lid.position.set(g.x + s * 1.35, 0.1 + s * 0.02, g.z + s * 0.5 + (g.shake ? rand(-0.05, 0.05) : 0)); g.lid.rotation.z = s * 0.06; }
     this.cart.position.set(this.cartAt.x, 0, this.cartAt.z); for (const c of this.cats) scurry(c, game, dt, 6);

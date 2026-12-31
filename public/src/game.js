@@ -166,7 +166,7 @@ export class Game {
   // A crossbow bolt goes through up to three rats. Heavy attack is still the blade.
   aimBow(p, inp, yaw, power) {
     const loose = inp.aim == null ? 0.7 : 0.16; let b = null, bs = 1e9; const see = (o) => { const d = Math.hypot(o.x - p.x, o.z - p.z), da = Math.abs(wrap(Math.atan2(o.x - p.x, o.z - p.z) - yaw)), s = d * 0.12 + da * 5; if (d < 17 && (da < loose || d < 2) && s < bs) { bs = s; b = o; } };
-    for (const r of this.rats) if (!r.away && r.state !== 'spawn') see(r); for (const o of this.level.breakables || []) if (!o.broken) see(o); if (b) yaw = Math.atan2(b.x - p.x, b.z - p.z);
+    for (const r of this.rats) if (!r.away && r.state !== 'spawn') see(r); for (const o of this.level.breakables || []) if (!o.broken && !o.prop) see(o); if (b) yaw = Math.atan2(b.x - p.x, b.z - p.z);
     p.act = { kind: 'X', yaw, power, t: 0, dur: 0.36, hit: 0.07 }; p.knight.shoot();
   }
   shoot(p, a) {

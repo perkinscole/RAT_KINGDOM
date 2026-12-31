@@ -4,6 +4,7 @@ import { Smoke } from './look.js';
 import { Kit, gable, barrel, crate, brazier } from './world.js';
 import { KIND, ground, surface, water, shining } from './surface.js';
 import { seeded, rand, clamp } from './util.js';
+import { dressOutskirts } from './layouts.js';
 import { scurry } from './critters.js';
 
 const WEST = -18, EAST = 172, RIVER = { x0: 60, x1: 64.5 }, BARN = { x: 101, z: -11.5 }, CHAPEL = { x: 151, z: -13 };
@@ -96,6 +97,7 @@ export class Outskirts {
     this.crates = { x: 158, z: -7.2 }; put(158, -8.3, 0, (k) => { crate(k, 0, 0, 0, 1.3, 0.06); crate(k, 1.5, 0, 0.2, 1.2, -0.1); crate(k, 0.7, 1.3, 0, 1.1, 0.12); crate(k, -1.5, 0, 0.1, 1.1, 0.2); seal(k, 0, 0.7, 0.7, 1.3); seal(k, 0.7, 1.85, 0.6, 1.2); seal(k, 1.5, 0.65, 0.85, 1.1); for (let i = 0; i < 18; i++) k.box(0.5 + R() * 0.5, 0.03, 0.05, '#b79a4c', (R() - 0.5) * 4.6, 0.03, 0.7 + R() * 1.2, 0, R() * 3, 0); }); solid(157.7, -8.2, 1.4); solid(159.4, -8.2, 1);
     // The walls of the city, where the road goes next.
     { const { k, glow } = parts[5]; k.at(EAST + 12, 0, -6, 0, () => glow.at(EAST + 12, 0, -6, 0, () => { k.box(4, 11, 70, '#3a3539', 0, 5.5, -8); for (let i = -20; i < 16; i++) k.box(4.4, 1.2, 1, '#3a3539', 0, 11.6, i * 1.9 - 8); for (const z of [-3, 13]) { k.cyl(3, 3.3, 15, 9, '#453f43', -1, 7.5, z); k.add(new THREE.ConeGeometry(3.7, 4.5, 9), '#2b262c', -1, 17.2, z); glow.box(0.12, 1.3, 0.7, '#ffb347', -4.1, 9, z); } k.box(0.6, 7, 6, '#241a13', -2.1, 3.5, 5); })); }
+    this.dress = dressOutskirts(this, gore, put, { road, RIVER, BARN });
     for (const p of parts) { scene.add(p.k.mesh(std)); if (p.glow.list.length) { const m = p.glow.mesh(lit); m.castShadow = m.receiveShadow = false; scene.add(m); } }
     // Far hills and the keep, which slides past slowly because it is a long way off.
     const far = this.far = new THREE.Group(), fk = new Kit(); for (let i = 0; i < 16; i++) fk.add(new THREE.SphereGeometry(1, 9, 5).scale(20 + R() * 16, 5 + R() * 6, 8), ['#2c2529', '#30282b'][i % 2], -80 + i * 17, -2, -58 - R() * 14); fk.at(66, 2, -70, 0, () => { for (const [x, h, r] of [[-7, 17, 2.4], [7, 19, 2.4], [0, 25, 3.6]]) { fk.cyl(r, r * 1.1, h, 8, '#231e25', x, h / 2, 0); fk.add(new THREE.ConeGeometry(r * 1.3, r * 2, 8), '#1b171d', x, h + r, 0); } fk.box(16, 9, 5, '#231e25', 0, 5, 0); });
@@ -135,12 +137,12 @@ export class Outskirts {
   }
   // Puts the scenery in the state it should be in for a given stretch of the story.
   set({ bridge = 0, door = true } = {}) {
-    this.mend(bridge); Object.assign(this.barnDoor, { hp: 10, broken: !door }); this.fallen = door ? 0 : 2; this.door.rotation.set(door ? 0 : Math.PI / 2 - 0.03, 0, 0); this.door.position.set(BARN.x, door ? 0 : 0.1, BARN.z + 3.1);
+    this.dress.reset(); this.mend(bridge); Object.assign(this.barnDoor, { hp: 10, broken: !door }); this.fallen = door ? 0 : 2; this.door.rotation.set(door ? 0 : Math.PI / 2 - 0.03, 0, 0); this.door.position.set(BARN.x, door ? 0 : 0.1, BARN.z + 3.1);
     for (const b of this.chickens) { b.broken = false; b.mesh.visible = true; [b.x, b.z] = b.home; b.vx = b.vz = 0; }
   }
   mend(f) { this.mended = f; this.planks.forEach((p, i) => { p.visible = i < Math.round(f * this.planks.length); }); this.rails.visible = f >= 1; this.narrows[0].half = f >= 1 ? 2.2 : 0; }
   update(dt, game) {
-    this.t += dt; this.sails.rotation.z += dt * 0.35; this.water.position.y = -0.42 + Math.sin(this.t * 1.2) * 0.03; const vx = game.view.x; this.far.position.x = vx * 0.86;
+    this.dress.update(dt, game); this.t += dt; this.sails.rotation.z += dt * 0.35; this.water.position.y = -0.42 + Math.sin(this.t * 1.2) * 0.03; const vx = game.view.x; this.far.position.x = vx * 0.86;
     if (this.fallen && this.fallen < 2) { this.fallen = Math.min(2, this.fallen + dt * 2.4); this.door.rotation.x = Math.min(Math.PI / 2 - 0.03, this.fallen * this.fallen * 0.8); this.door.position.y = Math.min(0.1, this.fallen * 0.1); }
     const near = this.fires.filter((f) => f.s > 1.2 && Math.abs(f.x - vx) < 34); let n = 0;
     if (near.length) for (const p of this.puffs) { p.t += dt * 0.22; if (p.t > 1) { p.t -= 1; p.a = rand(6); } const f = near[p.i % near.length], s = f.s * (0.7 + p.t * 1.5); this.puffMesh.set(n++, f.x + p.t * 5 + Math.sin(p.a + p.t * 5) * 0.5, f.y + f.s * 0.9 + p.t * 9, f.z - p.t * 2 + Math.cos(p.a) * 0.4, s, 0.6 * Math.min(1, p.t * 6) * (1 - p.t)); } this.puffMesh.done(n);
