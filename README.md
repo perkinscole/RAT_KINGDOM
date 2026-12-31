@@ -16,7 +16,7 @@ Open the site ([Cole's](https://rat-kingdom.onrender.com)), and choose **Play or
 
 The game runs in the host's browser, so the host needs a reasonable computer and has to keep the game's tab in front. When the host leaves, the game ends.
 
-The website has no licensed art. Its small rats, creature sounds and music are made in code, and there is no opening movie. Everything else is the same.
+The website has no licensed art. Its small rats, creature sounds and music are made in code. Everything else is the same.
 
 ## Play from your own computer
 
@@ -114,6 +114,7 @@ Included here: Cole's eight knight models in `public/assets/knights`, on the Qua
 | `input.js` | Controllers, keyboard, bots |
 | `phones.js` | The QR code, and messages from phones. The other end is `public/phone.js`, and `relay.js` sits between them |
 | `online.js`, `mirror.js` | Friends elsewhere: live video and sound, a sharp copy of the on-screen words, and their button presses. The other end is `public/friend.js`. In the main folder, `online.js` gets the link, `door.js` and `site.js` are the website, `tunnel.js` makes the temporary link, and `room.js` passes messages for all of them |
+| `public/assets/film/` | The Lil Bro Games logo film, shown first everywhere, and the opening movie for the website. |
 | `movie.js` | The opening movie: 17 shots built from the game's own knights, rats and houses, timed to the sound of the original teaser. Skipped if the teaser is not in the art folder. If a rendered `Opening_Movie.mp4` is next to the teaser, that is shown instead (`tools/film/shots.py` renders it, `tools/film/edit.py` cuts it together) |
 | `band.js` | The music on the website, or when there is no art folder |
 | `audio.js`, `hud.js`, `main.js` | Sound, on-screen display, startup and menus |
