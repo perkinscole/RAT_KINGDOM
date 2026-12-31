@@ -11,6 +11,8 @@ const FILES = {
 };
 const GAP = { squeak: 0.07, flesh: 0.05, hit: 0.06, miss: 0.05, gob: 0.08, bite: 0.08, claw: 0.12, hurt: 0.1, scuttle: 1.5 };
 
+// Cole's own, in the repository. The creature sounds are from a pack that may not be passed on.
+const OURS = Object.fromEntries(['miss', 'hit', 'hurt', 'over', 'music'].map((k) => [k, `/assets/sound/${k}.m4a`]));
 // Which lines have a recording, how long it is, and where it sits in voices.bin. Made by tools/voices.py.
 const VOICES = '/assets/voices/', code = (name, text) => { let h = 2166136261; for (const b of new TextEncoder().encode(`${name}|${text}`)) h = Math.imul(h ^ b, 16777619); return (h >>> 0).toString(16).padStart(8, '0'); };
 
@@ -23,9 +25,10 @@ export class Sound {
     this.musicGain = ctx.createGain(); this.musicGain.gain.value = 0.4; this.musicGain.connect(this.out);
     const n = ctx.sampleRate, b = this.noise = ctx.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     const load = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error('missing'); return ctx.decodeAudioData(await r.arrayBuffer()); };
-    // No recordings here (always so on the website): the band plays, and every creature is made up on the spot.
-    const alone = () => { this.band = new Band(ctx, this.musicGain); if (this.wantMusic) this.music(true); }; if (hosted) { alone(); return; }
-    for (const [k, u] of Object.entries(FILES)) load(u).catch(() => load(u.replace('/OGG/', '/WAV/').replace('.ogg', '.wav'))).then((x) => { this.buf[k] = x; if (k === 'music' && this.wantMusic) this.music(true); }).catch(() => { if (k === 'music') alone(); });
+    // On the website: Cole's own music and sounds, and every creature is made up on the spot. If the music can't be had, the band plays.
+    const alone = () => { this.band = new Band(ctx, this.musicGain); if (this.wantMusic) this.music(true); }; 
+    const files = hosted ? OURS : FILES;
+    for (const [k, u] of Object.entries(files)) load(u).catch(() => load(u.replace('/OGG/', '/WAV/').replace('.ogg', '.wav'))).then((x) => { this.buf[k] = x; if (k === 'music' && this.wantMusic) this.music(true); }).catch(() => { if (k === 'music') alone(); });
   }
   // Spoken lines. ready() fetches one early, say() plays it and gives its length in seconds, or 0 if nobody has recorded it.
   ready(name, text) { const k = code(name, text); if (!this.ctx || !this.lines[k]) return null; return (this.told[k] ??= (this.pack ??= fetch(VOICES + 'voices.bin').then((r) => r.arrayBuffer())).then((b) => this.ctx.decodeAudioData(b.slice(this.lines[k][1], this.lines[k][1] + this.lines[k][2]))).catch(() => null)); }
