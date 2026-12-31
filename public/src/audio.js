@@ -71,6 +71,12 @@ export class Sound {
   twang(x = 0) { if (this.ctx?.state !== 'running') return; this.tone(190, 70, 0.16, 0.45, 'triangle'); this.hiss(2600, 700, 0.12, 0.3, 2, 'bandpass'); void x; }
   // Steel on teeth. A perfectly timed block rings longer.
   clang(x = 0, perfect = false) { if (this.ctx?.state !== 'running') return; for (const [f, v] of [[1240, 0.16], [1870, 0.1], [2790, 0.06]]) this.tone(f, f * 0.985, perfect ? 0.7 : 0.16, v, 'triangle'); this.hiss(5200, 1500, 0.07, 0.35, 1, 'bandpass'); void x; }
+  // Fire breath, frost, a fuse, a boot, and a cat the size of a church.
+  whoosh() { this.hiss(500, 2400, 0.3, 0.4, 0.8, 'bandpass'); this.hiss(300, 90, 0.4, 0.5); }
+  freeze(x = 0, small = false) { void x; if (small && this.ctx && this.ctx.currentTime - (this.last.ice ?? -9) < 0.07) return; if (this.ctx) this.last.ice = this.ctx.currentTime; for (let i = 0; i < (small ? 3 : 9); i++) { const f = rand(1800, 4200); this.tone(f, f * 0.96, rand(0.1, 0.35), small ? 0.05 : 0.07, 'triangle', i * (small ? 0.02 : 0.05)); } if (!small) this.hiss(5000, 700, 0.9, 0.2, 1, 'bandpass'); }
+  fizz(len = 0.9) { this.hiss(6000, 7500, len, 0.09, 1, 'highpass'); }
+  boot() { this.tone(170, 50, 0.13, 0.6); this.hiss(1100, 200, 0.08, 0.4); }
+  meow() { if (this.ctx?.state !== 'running') return; this.cry(190, 270, 0.32, 0.35, { wobble: 7, deep: 0.03, q: 2, form: [700, 1500] }); this.cry(270, 120, 0.95, 0.4, { wobble: 6, deep: 0.05, q: 2, form: [900, 1250], delay: 0.28 }); }
   boom() { if (this.ctx?.state !== 'running') return; this.tone(120, 28, 0.7, 0.9); this.hiss(2600, 80, 0.8, 0.8); }
   ding(up = true) { if (this.ctx?.state !== 'running') return; const f = up ? [523, 659, 784] : [440, 349]; f.forEach((q, i) => this.tone(q, q, 0.22, 0.14, 'triangle', i * 0.07)); }
   horn() { if (this.ctx?.state !== 'running') return; for (const f of [147, 220]) { this.tone(f, f * 1.01, 0.35, 0.13, 'sawtooth'); this.tone(f * 1.33, f * 1.33, 0.8, 0.13, 'sawtooth', 0.35); } }

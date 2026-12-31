@@ -87,6 +87,8 @@ export class Bot {
     // Half of them would rather hide behind a shield. Anything big gets a power attack.
     if (best && bd < 3 && (best.state === 'windup' || best.state === 'lunge') && (p.i + (this.t / 3 | 0)) % 2) return { ...idle, block: true };
     if (best && bd < 4 && best.hp >= 8 && !(p.bow > 0)) { const v = to(best), c = this.t % 1.6; return { ...idle, mx: bd > 2 ? v.mx : 0, mz: bd > 2 ? v.mz : 0, aim: Math.atan2(v.mx, v.mz), attack: c < 1.3, charge: true }; }
+    // Good company: joins in with a friend's spin, and finishes its own combinations about half the time.
+    if (best && bd < 5 && ((game.invited?.(p, 'spin') && p.heavyCd <= 0) || (p.comboT > 0 && p.combo && p.combo % 3 !== 1 && p.landed && this.t % 2 < 1))) { const v = to(best); return { ...idle, mx: v.mx, mz: v.mz, aim: Math.atan2(v.mx, v.mz), heavy: this.t % 0.2 < 0.1 }; }
     if (!best && g) { const v = to(g); if (v.d > 2) return { ...idle, mx: v.mx, mz: v.mz }; }
     if (!best) return { ...idle, dodge: p.latched > 0 && this.t % 1 < dt };
     const v = to(best), orbit = Math.sin(this.t * 0.7 + p.i * 2) * 0.8;

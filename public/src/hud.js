@@ -4,6 +4,9 @@ const $ = (id) => document.getElementById(id);
 const el = (cls, html = '') => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; return d; };
 const HEART = 'M12 21C5 15 2 11.5 2 7.6 2 4.5 4.4 2.5 7 2.5c2 0 3.9 1.1 5 3 1.1-1.9 3-3 5-3 2.6 0 5 2 5 5.1 0 3.9-3 7.4-10 13.400z';
 
+// What a knight is carrying, shortest first when there is a lot of it.
+const powers = (p) => { const s = (n, v) => (v > 0 ? `${n} ${Math.ceil(v)}` : ''); return [s({ arrows: 'Arrows', spells: 'Spells' }[p.knight.ammo] || 'Crossbow', p.bow), s('Big sword', p.big), s('Armour', p.armour), s('Fire', p.fire), s('Garlic', p.reek), s('Ale', p.fast)].filter(Boolean).slice(0, 3).join(', '); };
+
 export class Hud {
   constructor() { this.cards = new Map(); this.bannerT = 0; }
   roster(players) {
@@ -19,10 +22,10 @@ export class Hud {
     for (const p of g.players) {
       const c = this.cards.get(p.i); if (!c) continue;
       c.rects.forEach((r, i) => r.setAttribute('width', Math.max(0, Math.min(1, p.hp - i)) * 24)); c.k.textContent = p.stats.kills; c.cd.style.width = (1 - p.heavyCd / 3) * 100 + '%'; c.c.classList.toggle('ready', p.heavyCd <= 0); c.c.classList.toggle('down', p.down);
-      c.st.textContent = p.dead ? (g.story ? 'Dead until a checkpoint' : 'Dead until next wave') : p.down ? (p.revive > 0.02 ? `Getting up ${Math.round(p.revive * 100)}%` : `Bleeding out ${Math.ceil(p.bleed)}`) : p.lost ? `${p.input.label} lost` : p.latched ? 'Dodge! Baby on board' : p.bow > 0 ? `${{ arrows: 'Arrows', spells: 'Spells' }[p.knight.ammo] || 'Crossbow'} ${p.bow}` : p.big > 0 ? `Big sword ${Math.ceil(p.big)}` : p.fast > 0 ? `Ale ${Math.ceil(p.fast)}` : '';
+      c.st.textContent = p.dead ? (g.story ? 'Dead until a checkpoint' : 'Dead until next wave') : p.down ? (p.revive > 0.02 ? `Getting up ${Math.round(p.revive * 100)}%` : `Bleeding out ${Math.ceil(p.bleed)}`) : p.lost ? `${p.input.label} lost` : p.latched ? 'Dodge! Baby on board' : powers(p);
     }
     if (!g.story) $('wave').textContent = g.wave ? `Wave ${g.wave}` : ''; const left = g.rats.length + g.queue.length; if (!g.story) $('left').textContent = g.phase === 'fight' ? `${left} ${left === 1 ? 'rat' : 'rats'} left` : '';
-    $('combo').textContent = g.combo >= 8 ? `${g.combo} kills in a row` : ''; $('combo').style.fontSize = `${Math.min(40, 20 + g.combo * 0.3)}px`;
+    $('combo').textContent = g.combo >= 8 ? `${g.combo} kills in a row${g.gifts?.(g.combo) || ''}` : ''; $('combo').style.fontSize = `${Math.min(40, 20 + g.combo * 0.3)}px`;
     if (this.b) $('bossfill').style.width = Math.max(0, this.b.hp / this.b.max) * 100 + '%';
   }
   // What the story wants right now. bar: 0 to 1, or null for none.
@@ -44,7 +47,9 @@ export class Hud {
   black(on) { $('fade').style.opacity = on ? 1 : ''; if (on) $('fade').classList.remove('go'); }
   boss(r) { this.b = r; $('boss').classList.toggle('on', !!r); if (r) $('bossname').textContent = r.name; }
   banner(title, sub) { const b = $('banner'); b.innerHTML = ''; b.append(el('t', title), el('s', sub)); b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); }
-  toast(text, color = '#e9dfc6') { const t = el('toast'); t.textContent = text; t.style.color = color; $('toasts').append(t); while ($('toasts').children.length > 3) $('toasts').firstChild.remove(); setTimeout(() => t.remove(), 3200); }
+  // The name of a move, over the spot where it happened.
+  pop(text, x, y, z, camera, color) { const v = (this.pv ??= camera.position.clone()).set(x, y, z).project(camera); if (Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05 || document.querySelectorAll('.pop').length > 4) return; const e = el('pop'); e.textContent = text; e.style.color = color; e.style.left = `${((v.x + 1) * 50).toFixed(1)}%`; e.style.top = `${((1 - v.y) * 50).toFixed(1)}%`; $('hud').append(e); setTimeout(() => e.remove(), 1100); }
+  toast(text, color = '#e9dfc6', life = 3200) { const t = el('toast'); t.textContent = text; t.style.color = color; $('toasts').append(t); while ($('toasts').children.length > 3) $('toasts').firstChild.remove(); t.style.animationDuration = `${life}ms`; setTimeout(() => t.remove(), life); }
   screen(name) { document.body.dataset.screen = name; }
   lobby(players) {
     $('slots').innerHTML = ''; $('slots').classList.toggle('many', ROSTER.length > 4);
@@ -58,7 +63,7 @@ export class Hud {
     $('overwave').textContent = `You reached wave ${g.wave} and killed ${g.kills} rats.` + (g.wave > best && best ? ' A new record.' : best ? ` Best so far: wave ${Math.max(best, g.wave)}.` : '');
   }
   awards(g) {
-    const top = (k) => g.players.reduce((a, b) => (b.stats[k] > a.stats[k] ? b : a)); const A = [['kills', 'Butcher of the Year', (v) => `${v} kills`], ['hurt', 'Most Delicious', (v) => `${v} ${v === 1 ? 'heart' : 'hearts'} lost`], ['revives', 'Patron Saint', (v) => `${v} ${v === 1 ? 'revive' : 'revives'}`], ['saved', 'Shepherd of Idiots', (v) => `${v} ${v === 1 ? 'person' : 'people'} saved`], ['downs', 'Best Nap', (v) => `down ${v} ${v === 1 ? 'time' : 'times'}`], ['cheese', 'Ate It Off the Floor', (v) => `${v} ${v === 1 ? 'cheese' : 'cheeses'}`], ['latched', 'Rat Magnet', (v) => `${v} ${v === 1 ? 'baby' : 'babies'} attached`]];
+    const top = (k) => g.players.reduce((a, b) => (b.stats[k] > a.stats[k] ? b : a)); const A = [['kills', 'Butcher of the Year', (v) => `${v} kills`], ['hurt', 'Most Delicious', (v) => `${v} ${v === 1 ? 'heart' : 'hearts'} lost`], ['revives', 'Patron Saint', (v) => `${v} ${v === 1 ? 'revive' : 'revives'}`], ['saved', 'Shepherd of Idiots', (v) => `${v} ${v === 1 ? 'person' : 'people'} saved`], ['downs', 'Best Nap', (v) => `down ${v} ${v === 1 ? 'time' : 'times'}`], ['moves', 'Show-Off', (v) => `${v} fancy ${v === 1 ? 'move' : 'moves'}`], ['cheese', 'Ate It Off the Floor', (v) => `${v} ${v === 1 ? 'cheese' : 'cheeses'}`], ['latched', 'Rat Magnet', (v) => `${v} ${v === 1 ? 'baby' : 'babies'} attached`]];
     $('awards').innerHTML = ''; for (const [k, name, f] of A) { const p = top(k); if (!p?.stats[k]) continue; const d = el('award', `<b>${name}</b><span>${p.info.name}</span><i>${f(p.stats[k])}</i>`); d.style.setProperty('--c', p.info.css); $('awards').append(d); }
   }
 }

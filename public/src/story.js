@@ -26,7 +26,7 @@ export class Story {
     const step = this.run.next(); if (step.done) { if (this.at + 1 < this.stretches.length) { this.checkpoint(this.at + 1); this.run = this.stretches[this.at].run.call(this); } else { g.phase = 'won'; this.onWin(); } }
     // Rats: the script's own, plus any a boss has called.
     while (g.queue.length) this.queue.push({ type: g.queue.pop() }); this.spawnT -= dt;
-    if (this.queue.length && this.spawnT <= 0 && g.rats.length < 90) { const o = this.queue.shift(); g.spawn(o.type, null, o.place || this.edge()); if (o.hungry) g.rats.at(-1).hungry = true; if (o.after) g.rats.at(-1).after = o.after; this.spawnT = rand(0.12, 0.5); }
+    if (this.queue.length && this.spawnT <= 0 && g.rats.length < 90) { const o = this.queue.shift(); g.muster(o.type, o.place || this.edge()); if (o.hungry) g.rats.at(-1).hungry = true; if (o.after) g.rats.at(-1).after = o.after; this.spawnT = rand(0.12, 0.5); }
     // Speech, one line at a time.
     for (const f of g.folk) f.body.talk = this.line?.name === f.name && this.lineT > 0.5 ? 1 : 0;
     if (this.line) { this.lineT -= dt; if (this.lineT <= 0 || (this.lineT < this.lineLen - 0.4 && g.input.hit('Enter'))) { this.line = null; g.hud.say(null); g.sound.hush(); } }
