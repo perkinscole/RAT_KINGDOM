@@ -21,14 +21,15 @@ import { Phones } from './phones.js';
 import { Online } from './online.js';
 import { Look } from './look.js';
 import { setPlain } from './scenery.js';
-import { clamp, damp, rand, hosted } from './util.js';
+import { Handy } from './handy.js';
+import { clamp, damp, rand, hosted, touch, page } from './util.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game'), params = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMappingExposure = 1.45; const look = new Look(renderer); look.onLevel = (l) => { setFur(l.fur); setPlain(!l.ao); };
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(34, 1, 1, 160);
-const resize = () => { look.size(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
+const resize = () => { look.size(page.w, page.h); camera.aspect = page.w / page.h; camera.updateProjectionMatrix(); };
 addEventListener('resize', resize); resize();
 
 const hud = new Hud(), input = new Input(canvas), sound = new Sound(), gore = new Gore(renderer, scene, $('lens')), world = new World(scene, gore, renderer);
@@ -82,7 +83,8 @@ const logo = $('maker'), calm = matchMedia('(prefers-reduced-motion: reduce)').m
 if (!calm) { logo.src = `/assets/film/lil-bro-games${innerHeight * 1.3 > innerWidth ? '-tall' : ''}.mp4`; logo.preload = 'auto'; }
 // Safari only plays a film with sound if a click or key started it, so both are started then. The movie waits, paused.
 const prime = () => { if (mode !== 'title') return; removeEventListener('pointerdown', prime); removeEventListener('keydown', prime); if (!calm) logo.play().catch(() => {}); if (hasTeaser) { video.play().catch(() => {}); video.pause(); } };
-addEventListener('pointerdown', prime); addEventListener('keydown', prime);
+if (!touch) addEventListener('pointerdown', prime); addEventListener('keydown', prime);
+const handy = touch ? new Handy({ input, sound, look, prime }) : null; if (handy) { $('anykey').textContent = 'Tap to start'; $('skip').textContent = 'Tap to skip'; look.size(page.w, page.h); look.onLevel({ fur: 0, ao: 0 }); }
 function intro() { if (calm) { afterLogo(); return; } go('video'); $('video').classList.add('maker'); logo.play().catch(afterLogo); late = setTimeout(() => { if (logo.currentTime < 0.05) afterLogo(); }, 3000); }
 function afterLogo() { if (mode !== 'title' && !$('video').classList.contains('maker')) return; clearTimeout(late); logo.pause(); $('video').classList.remove('maker'); if (hasTeaser) startMovie(); else { mode = 'video'; endVideo(); } }
 logo.addEventListener('ended', afterLogo);
@@ -132,7 +134,7 @@ function frame(dt, t) {
     if (mode === 'video') playMovie(dt);
     world.update(dt, game, mode === 'video' ? 0 : cam.x, mode === 'video' ? 0 : cam.z);
   }
-  document.body.toggleAttribute('data-scene', mode === 'play' && !!game.story?.focus); phones.update(game, mode, paused, kindName(kind));
+  document.body.toggleAttribute('data-scene', mode === 'play' && !!game.story?.focus); phones.update(game, mode, paused, kindName(kind)); handy?.update(mode, paused, game);
   if (mode !== 'video') updateCamera(dt, t); camera.updateMatrixWorld(); hud.tags(game, camera); input.endFrame();
 }
 

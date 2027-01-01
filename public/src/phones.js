@@ -57,7 +57,7 @@ export class Phones {
       const q = qrcode(0, 'M'); q.addData(url); q.make(); const size = q.getModuleCount(), pad = 3, k = 8, c = b.querySelector('canvas'), g = c.getContext('2d');
       c.width = c.height = (size + pad * 2) * k; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
       for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (q.isDark(y, x)) g.fillRect((x + pad) * k, (y + pad) * k, k, k);
-      b.querySelector('span').textContent = hosted ? 'Watch this screen, play on your phone' : n > 1 ? `Same Wi-Fi as this computer. Not loading? Click for another network (${(this.pick % n) + 1} of ${n}).` : 'Same Wi-Fi as this computer';
+      b.querySelector('span').textContent = hosted ? 'Play on your phone. You can watch there too' : n > 1 ? `Same Wi-Fi as this computer. Not loading? Click for another network (${(this.pick % n) + 1} of ${n}).` : 'Same Wi-Fi as this computer';
     }
   }
   // Tells each phone what to show. Only changes are sent.

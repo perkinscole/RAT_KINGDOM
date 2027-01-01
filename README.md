@@ -14,7 +14,15 @@ In the story, falling sends you back to the start of the current stretch, not th
 
 Open the site ([Cole's](https://rat-kingdom.onrender.com)), and choose **Play or host a game**. Nothing to install, and nobody else's computer has to be on. The lobby shows a five-letter code. Friends open the same site and type the code, or use the link you copy from the lobby. Anyone can host, and several games can run at once.
 
-The game runs in the host's browser, so the host needs a reasonable computer and has to keep the game's tab in front. When the host leaves, the game ends.
+The game runs in the host's browser, so the host needs a reasonable computer or a fairly new phone and has to keep the game's tab in front. When the host leaves, the game ends.
+
+Any of these works:
+
+- **Phones only.** One person opens the site on a phone, chooses **Play or host a game**, and plays on that phone. Friends join on theirs by code, link or QR code.
+- **A TV or computer as the shared screen.** Open the game there. People in the room scan the code and choose **Controller only**, and friends elsewhere can still join.
+- **A mix.** Everybody can pick for themselves.
+
+Hosting on a phone uses simpler lighting, and uses a lot of battery. If that phone locks or switches to another app, the game waits for it.
 
 The website has no licensed art. Its small rats and creature sounds are made in code. Everything else is the same.
 
@@ -64,22 +72,24 @@ There are eight knights to choose from. Hayleigh fights with a poleaxe. When Sam
 
 Stand next to a fallen knight to revive them. Dodge to shake off babies. Hit a red keg, then leave.
 
-## Phones as controllers
+## Phones
 
 Scan the code in the lobby, or on the pause screen to join mid-fight. There is no app to install.
 
-- The phone must be on the same Wi-Fi as the computer. Guest and school networks often stop devices from seeing each other. A phone hotspot that the computer joins works instead.
+- **Join** shows the game and the buttons on the phone, so nobody needs a TV. **Controller only** is for when you can see a big screen.
+- iPhones are reminded to hide Safari's toolbar, which makes the picture bigger.
+- When you play from your own computer, the phone must be on the same Wi-Fi as the computer. Guest and school networks often stop devices from seeing each other. A phone hotspot that the computer joins works instead.
 - The first time, macOS may ask whether Node may accept incoming connections. Choose Allow.
 - If the page doesn't load, the computer may be on two networks. Click the code to try the other one.
 - If a phone locks or drops out, it gets its knight back when it reconnects within 25 seconds.
 
-Other devices on the Wi-Fi can open only the controller page, not the game or your art, and joining needs the code, which changes each time the game starts.
+Other devices on the Wi-Fi can open only the page for watching and playing along, not the game's files or your art, and joining needs the code, which changes each time the game starts.
 
 ## Friends on the internet
 
 Click **Play with friends online** in the lobby or on the pause screen, wait for it to say it is ready, then click again to copy the link and send it. Friends open it in a browser with nothing to install. They see and hear your game live, and play with:
 
-- **Their phone as the controller,** by scanning the code shown on their own screen. Several people in one room can do this.
+- **Their phone,** by scanning the code shown on their own screen and choosing **Controller only**. Several people in one room can do this.
 - **Only a phone,** by opening the link on it. The game and the buttons are both on the phone.
 - **A keyboard and mouse, or controllers.** They press Space or a controller button to join.
 
@@ -139,6 +149,7 @@ Included here: Cole's eight knight models in `public/assets/knights`, on the Qua
 | `look.js` | Film look: shaded corners, glow, colour grading, sky, moon, flames, sparks and smoke. It drops the finer effects one at a time if the computer falls behind |
 | `world.js` | Lights, building parts, and the town square |
 | `input.js` | Controllers, keyboard, bots |
+| `handy.js` | Hosting on a phone: thumb controls and menus, and a lighter load |
 | `phones.js` | The QR code, and messages from phones. The other end is `public/phone.js`, and `relay.js` sits between them |
 | `online.js`, `mirror.js` | Friends elsewhere: live video and sound, a sharp copy of the on-screen words, and their button presses. The other end is `public/friend.js`. In the main folder, `online.js` gets the link, `door.js` and `site.js` are the website, `tunnel.js` makes the temporary link, and `room.js` passes messages for all of them |
 | `public/assets/film/` | The Lil Bro Games logo film, shown first everywhere, and the opening movie for the website. |

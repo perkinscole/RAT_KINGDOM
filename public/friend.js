@@ -7,13 +7,13 @@ const touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
 // Kept for this tab, so reloading the page brings back the same knight.
 let id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join('');
 try { id = sessionStorage.ratFriend ||= id; } catch { /* private window */ }
-const phoneUrl = `${location.origin}/phone?k=${key}`;
+const padUrl = `${location.origin}/phone?k=${key}`, phoneUrl = `${location.origin}/play?k=${key}`; // a phone that scans the code can show the game too, or be just a controller
 const WORDS = { old: 'That link is from an earlier game. Ask for the new one.', bad: 'Something went wrong. Open the link again.', full: 'Too many screens are watching already.', moved: 'This game is open in another tab.' };
 let ws, pc, keysCh, turn = 0, over = false, up = false, wait = [], timer = 0, tries = 0, away = false;
 const video = $('game'), feed = new MediaStream();
 
 try { $('name').value = localStorage.ratName || ''; } catch { /* private window */ }
-if (touch) $('how').textContent = 'The game and your controls will both be on this phone. Turn it sideways.';
+if (touch) { $('how').textContent = 'The game and your controls will both be on this phone. Turn it sideways for a bigger picture.'; $('padonly').hidden = false; $('padonly').addEventListener('click', () => location.assign(padUrl)); }
 function say(text) { $('gate').hidden = !text; $('text').textContent = text || ''; }
 function note(text) { $('note').hidden = !text; $('note').textContent = text || ''; }
 const post = (m) => { if (ws?.readyState === 1) ws.send(JSON.stringify({ ...m, n: turn })); };
@@ -21,16 +21,16 @@ const post = (m) => { if (ws?.readyState === 1) ws.send(JSON.stringify({ ...m, n
 function connect() {
   const w = ws = new WebSocket(`${wss}://${location.host}/ws/friend?k=${encodeURIComponent(key)}&id=${id}`);
   w.onopen = () => { if (!up) ready(); };
-  w.onmessage = (e) => { const m = JSON.parse(e.data); if (m.t === 'bye') { over = true; if (!up) say(WORDS[m.reason] || WORDS.bad); } else if (m.t === 'again') ready(); else if (m.t === 'nogame') { if (!up) say('The game is not open yet. You will join when it is.'); } else signal(m); };
+  w.onmessage = (e) => { const m = JSON.parse(e.data); if (m.t === 'bye') { over = true; if (!up) { say(WORDS[m.reason] || WORDS.bad); if (m.reason === 'full') $('padonly').hidden = !touch; } } else if (m.t === 'again') ready(); else if (m.t === 'nogame') { if (!up) say('The game is not open yet. You will join when it is.'); } else signal(m); };
   w.onclose = () => { if (w !== ws || over) return; if (!up) say('Lost the game. Trying again.'); setTimeout(connect, 2000); };
 }
 setInterval(() => post({ t: 'hi' }), 25000); // keeps the line open
 // Asks the game for a fresh picture.
 function ready() {
-  turn = Date.now(); up = false; wait = []; pc?.close(); pc = null; clearTimeout(timer); post({ t: 'ready', name: $('name').value });
+  turn = Date.now(); up = false; wait = []; pc?.close(); pc = null; clearTimeout(timer); post({ t: 'ready', name: $('name').value, small: touch });
   timer = setTimeout(() => {
     if (up || over) return;
-    if (++tries < 3) { say('Still trying to connect'); ready(); } else say('Your network is blocking the video. Try a different connection, such as mobile data instead of Wi-Fi, then reload this page.');
+    if (++tries < 3) { say('Still trying to connect'); ready(); } else { say('Your network is blocking the video. Try a different connection, such as mobile data instead of Wi-Fi, then reload this page.'); $('padonly').hidden = !touch; }
   }, 20000);
 }
 async function signal(m) {
@@ -57,7 +57,7 @@ async function signal(m) {
     const a = await p.createAnswer(); a.sdp = a.sdp.replace(/useinbandfec=1/g, 'useinbandfec=1;stereo=1'); await p.setLocalDescription(a); post({ t: 'answer', d: { type: 'answer', sdp: a.sdp } });
   } catch (e) { console.warn(e); if (p === pc) say('This browser could not open the video. Try Chrome, Edge or Safari.'); }
 }
-function play() { video.play().catch((e) => { if (e.name !== 'NotAllowedError') return; video.muted = true; video.play().catch(() => {}); note('Tap for sound'); addEventListener('pointerdown', () => { video.muted = false; video.play().catch(() => {}); note(''); }, { once: true }); }); }
+function play() { video.play().catch((e) => { if (e.name !== 'NotAllowedError') return; video.muted = true; video.play().catch(() => {}); note('Tap for sound'); const loud = () => { video.muted = false; video.play().then(() => { note(''); for (const w of [window, $('touch').contentWindow]) w?.removeEventListener('pointerup', loud); }).catch(() => { video.muted = true; video.play().catch(() => {}); }); }; for (const w of [window, $('touch').contentWindow]) w?.addEventListener('pointerup', loud); }); }
 
 // Words and meters, copied from the game's page. They live in a frame the size of the game's own window, scaled to fit.
 const frame = $('words'), loaded = new Promise((r) => { frame.onload = r; });
@@ -89,7 +89,12 @@ function show(m) {
     if (op === 'k') children(e, a); else if (op === 'x') e.data = a; else if (op === 'a') attr(e, a, b); else if (op === 'r') { const c = e.getAttribute('class'); e.setAttribute('class', ''); void e.getBoundingClientRect(); e.setAttribute('class', c); }
   }
 }
-function fit() { scale = Math.min(innerWidth / W, innerHeight / H); left = (innerWidth - W * scale) / 2; top_ = (innerHeight - H * scale) / 2; Object.assign($('stage').style, { width: W + 'px', height: H + 'px', transform: `translate(${left}px, ${top_}px) scale(${scale})` }); }
+// On an upright phone the picture goes to the top, and the buttons below it.
+function fit() {
+  scale = Math.min(innerWidth / W, innerHeight / H); left = (innerWidth - W * scale) / 2; top_ = (innerHeight - H * scale) / 2;
+  if (touch && innerHeight > innerWidth) { const safe = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe')) || 0; top_ = Math.min(top_, 54 + safe); $('touch').contentDocument?.documentElement.style.setProperty('--below', `${top_ + H * scale}px`); }
+  Object.assign($('stage').style, { width: W + 'px', height: H + 'px', transform: `translate(${left}px, ${top_}px) scale(${scale})` });
+}
 addEventListener('resize', fit); fit();
 
 function draw(c) {
@@ -101,7 +106,7 @@ draw($('code').children[0]);
 let begun = false, quiet = 0;
 function begin() {
   if (begun) return; begun = true;
-  if (touch) { $('touch').src = `/phone?k=${key}&over=1`; $('touch').hidden = false; return; }
+  if (touch) { $('touch').onload = fit; $('touch').src = `/phone?k=${key}&over=1`; $('touch').hidden = false; return; }
   $('tools').hidden = false; $('full').hidden = !document.documentElement.requestFullscreen; tip(); wake();
 }
 function tip() { const all = [...mine.values()]; $('tip').textContent = all.some((m) => m.t === 'me') ? 'W A S D, left click attacks, right click spins, Shift blocks, Space dodges' : all.length ? 'All four knights are taken. You are next.' : 'Press Space or a controller button to play here, or use your phone'; }
@@ -157,6 +162,6 @@ setInterval(pump, 8);
 
 $('form').addEventListener('submit', (e) => {
   e.preventDefault(); try { localStorage.ratName = $('name').value; } catch { /* private window */ }
-  $('form').hidden = $('how').hidden = true; video.srcObject = feed; video.play().catch(() => {}); say('Looking for the game'); connect();
+  $('form').hidden = $('how').hidden = $('padonly').hidden = true; video.srcObject = feed; video.play().catch(() => {}); say('Looking for the game'); connect();
 });
 $('go').disabled = false;

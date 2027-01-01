@@ -1,6 +1,7 @@
 // The camera's eye: corners darken, fires bleed light, and the colours are graded like a film.
 // It also watches the clock, and gives up the finer things one by one if the computer falls behind.
 import * as THREE from 'three';
+import { touch } from './util.js';
 
 const QUAD = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
 const pass = (uniforms, frag) => new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'varying vec2 vUv;\n' + frag });
@@ -11,7 +12,7 @@ export const LEVELS = [{ ratio: 1.5, ao: 1, fur: 1 }, { ratio: 1.25, ao: 1, fur:
 export class Look {
   constructor(renderer) {
     this.r = renderer; this.scene = new THREE.Scene(); this.cam = new THREE.Camera(); this.tri = new THREE.Mesh(QUAD); this.tri.frustumCulled = false; this.scene.add(this.tri); this.level = 0; this.grade = { cool: new THREE.Vector3(0.9, 0.96, 1.1), warm: new THREE.Vector3(1.06, 1, 0.92) };
-    this.main = target({ depthBuffer: true, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }); this.ao = target({ type: THREE.UnsignedByteType }); this.ao2 = target({ type: THREE.UnsignedByteType }); this.steps = Array.from({ length: 6 }, () => target());
+    this.main = target({ depthBuffer: true, samples: touch ? 2 : 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }); this.ao = target({ type: THREE.UnsignedByteType }); this.ao2 = target({ type: THREE.UnsignedByteType }); this.steps = Array.from({ length: 6 }, () => target());
     this.shade = pass({ tDepth: T(), uInv: { value: new THREE.Matrix4() }, uProj: { value: new THREE.Matrix4() }, uPx: { value: new THREE.Vector2() } }, /* glsl */`
       uniform sampler2D tDepth; uniform mat4 uInv, uProj; uniform vec2 uPx;
       vec3 at(vec2 u) { vec4 p = uInv * vec4(vec3(u, texture2D(tDepth, u).x) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
@@ -55,7 +56,7 @@ export class Look {
   // If even the plainest look is no faster, drawing was never the trouble (a laptop saving power, say): go back up and stay there.
   watch(ms) {
     if (ms > 250 || this.settled) return; this.avg = (this.avg ?? 12) + (ms - (this.avg ?? 12)) * 0.03; this.slow = this.avg > 21 ? (this.slow || 0) + ms : 0; if (this.slow < 2000) return;
-    this.first ??= this.avg; const set = (l) => { this.level = l; this.size(this.w, this.h); this.onLevel?.(LEVELS[l]); }; if (this.level < LEVELS.length - 1) { set(this.level + 1); this.avg = 14; this.slow = -3000; } else { this.settled = true; if (this.avg > this.first * 0.92) set(1); }
+    this.first ??= this.avg; const set = (l) => { this.level = l; this.size(this.w, this.h); this.onLevel?.(LEVELS[l]); }; if (this.level < LEVELS.length - 1) { set(this.level + 1); this.avg = 14; this.slow = -3000; } else { this.settled = true; if (this.avg > this.first * 0.92) set(Math.max(1, this.least || 0)); }
   }
 }
 
