@@ -85,6 +85,8 @@ export class Online {
   }
   get shown() { return this.door && !this.through ? 'lost' : this.state.state; }
   count() { this.draw(); const n = this.up.length; for (const f of this.up) { const p = f.video.getParameters(); if (p.encodings?.[0]) { p.encodings[0].maxBitrate = f.small || touch ? 2.5e6 : n > 1 ? 3.5e6 : 5e6; p.encodings[0].maxFramerate = n > 1 || touch ? 30 : 60; p.degradationPreference = 'maintain-framerate'; f.video.setParameters(p).catch(() => {}); } } }
+  // Somebody is watching the picture on a phone.
+  get small() { for (const f of this.friends.values()) if (f.up && f.small) return true; return false; }
   get up() { return [...this.friends.values()].filter((f) => f.up); }
   draw() {
     const n = this.up.length, who = n ? `${n} ${n === 1 ? 'screen' : 'screens'} connected. ` : '', s = this.state;

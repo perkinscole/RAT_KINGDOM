@@ -11,6 +11,9 @@ export const LEVELS = [{ ratio: 1.5, ao: 1, fur: 1 }, { ratio: 1.25, ao: 1, fur:
 
 export class Look {
   constructor(renderer) {
+    // The picture's spare number (alpha) says what is there, so that the last pass can draw edges: 8 for a live rat, -8 for a
+    // knight, 1 for the rest. Glass, smoke and light are drawn over it without changing it.
+    const gl = renderer.getContext(), mix = gl.blendFuncSeparate.bind(gl); gl.blendFuncSeparate = (a, b) => mix(a, b, gl.ZERO, gl.ONE);
     this.r = renderer; this.scene = new THREE.Scene(); this.cam = new THREE.Camera(); this.tri = new THREE.Mesh(QUAD); this.tri.frustumCulled = false; this.scene.add(this.tri); this.level = 0; this.grade = { cool: new THREE.Vector3(0.9, 0.96, 1.1), warm: new THREE.Vector3(1.06, 1, 0.92) };
     this.main = target({ depthBuffer: true, samples: touch ? 2 : 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }); this.ao = target({ type: THREE.UnsignedByteType }); this.ao2 = target({ type: THREE.UnsignedByteType }); this.steps = Array.from({ length: 6 }, () => target());
     this.shade = pass({ tDepth: T(), uInv: { value: new THREE.Matrix4() }, uProj: { value: new THREE.Matrix4() }, uPx: { value: new THREE.Vector2() } }, /* glsl */`
@@ -30,20 +33,36 @@ export class Look {
       uniform sampler2D tMap; uniform vec2 uPx; uniform float uFirst; vec3 s(float x, float y) { vec3 c = min(texture2D(tMap, vUv + vec2(x, y) * uPx).rgb, vec3(24.0)); if (uFirst > 0.5) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(0.7, 1.7, l) / (1.0 + l * 0.12); } return c; }
       void main() { gl_FragColor = vec4(s(0.0, 0.0) * 0.25 + (s(-1.0, -1.0) + s(1.0, -1.0) + s(-1.0, 1.0) + s(1.0, 1.0)) * 0.125 + (s(-2.0, 0.0) + s(2.0, 0.0) + s(0.0, -2.0) + s(0.0, 2.0)) * 0.0625, 1.0); }`);
     this.up = pass({ tMap: T(), uPx: { value: new THREE.Vector2() } }, 'uniform sampler2D tMap; uniform vec2 uPx; vec3 s(float x, float y) { return texture2D(tMap, vUv + vec2(x, y) * uPx).rgb; } void main() { gl_FragColor = vec4((s(-1.0, -1.0) + s(1.0, -1.0) + s(-1.0, 1.0) + s(1.0, 1.0) + 2.0 * (s(-1.0, 0.0) + s(1.0, 0.0) + s(0.0, -1.0) + s(0.0, 1.0)) + 4.0 * s(0.0, 0.0)) / 16.0, 1.0); }'); Object.assign(this.up, { blending: THREE.AdditiveBlending, transparent: true });
-    this.last = pass({ tMap: T(), tGlow: T(), tShade: T(), tDepth: T(), uAo: { value: 1 }, uExp: { value: 1 }, uTime: { value: 0 }, uCool: { value: this.grade.cool }, uWarm: { value: this.grade.warm } }, /* glsl */`
-      uniform sampler2D tMap, tGlow, tShade; uniform float uAo, uExp, uTime; uniform vec3 uCool, uWarm;
+    this.last = pass({ tMap: T(), tGlow: T(), tShade: T(), tDepth: T(), uEdge: { value: new THREE.Vector3() }, uMen: { value: 0 }, uMan: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uHue: { value: Array.from({ length: 4 }, () => new THREE.Color()) }, uAo: { value: 1 }, uExp: { value: 1 }, uTime: { value: 0 }, uCool: { value: this.grade.cool }, uWarm: { value: this.grade.warm } }, /* glsl */`
+      uniform sampler2D tMap, tGlow, tShade; uniform vec3 uEdge, uHue[4]; uniform vec4 uMan[4]; uniform int uMen; uniform float uAo, uExp, uTime; uniform vec3 uCool, uWarm;
       vec3 agx(vec3 v) { // Troy Sobotka's film curve, in the short form by Benjamin Wrensch
         const mat3 A = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104), B = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
         v = clamp((log2(max(A * v, vec3(1e-10))) + 12.47393) / 16.5, 0.0, 1.0); vec3 x2 = v * v, x4 = x2 * x2; v = 15.5 * x4 * x2 - 40.14 * x4 * v + 31.96 * x4 - 6.868 * x2 * v + 0.4298 * x2 + 0.1191 * v - 0.00232;
         float l = dot(v, vec3(0.2126, 0.7152, 0.0722)); v = pow(max(v, 0.0), vec3(1.32)); l = dot(v, vec3(0.2126, 0.7152, 0.0722)); return clamp(B * (l + 1.32 * (v - l)), 0.0, 1.0);
       }
+      // The highest and lowest spare number in a ring around here.
+      vec2 ring(float k) { vec2 o = vec2(1.0); for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854 + 0.39, v = texture2D(tMap, vUv + vec2(cos(a), sin(a)) * uEdge.xy * k).a; o = vec2(max(o.x, v), min(o.y, v)); } return o; }
+      // Whose edge this is: the knight standing nearest. uMan holds feet and head on the screen.
+      vec3 hue() {
+        vec2 k = vec2(uEdge.y / uEdge.x, 1.0), p = vUv * k; float best = 1e9; vec3 h = vec3(1.0);
+        for (int i = 0; i < 4; i++) { if (i >= uMen) break; vec2 a = uMan[i].xy * k, b = uMan[i].zw * k - a, q = p - a; float d = length(q - b * clamp(dot(q, b) / max(dot(b, b), 1e-6), 0.0, 1.0)); if (d < best) { best = d; h = uHue[i]; } } return h;
+      }
       void main() {
-        vec3 c = texture2D(tMap, vUv).rgb; float l = dot(c, vec3(0.3, 0.6, 0.1)); c *= mix(1.0, texture2D(tShade, vUv).r, uAo * 0.85 / (1.0 + l * 1.6)); c += texture2D(tGlow, vUv).rgb * 0.22;
+        vec4 all = texture2D(tMap, vUv); vec3 c = all.rgb; float l = dot(c, vec3(0.3, 0.6, 0.1)); c *= mix(1.0, texture2D(tShade, vUv).r, uAo * 0.85 / (1.0 + l * 1.6)); c += texture2D(tGlow, vUv).rgb * 0.22;
         c *= uExp; l = dot(c, vec3(0.3, 0.6, 0.1)); c *= mix(uCool, uWarm, smoothstep(0.02, 0.6, l)); vec2 e = vUv - 0.5; c *= 1.0 - dot(e, e) * 0.75; c = agx(c);
+        vec2 near = ring(1.0), far = ring(1.9); float man = smoothstep(-3.0, 0.0, all.a); // 0 on a knight, who is never drawn over
+        c = mix(c, vec3(1.0, 0.94, 0.78), smoothstep(4.0, 7.0, near.x) * (1.0 - smoothstep(4.0, 7.0, all.a)) * man * uEdge.z); c = mix(c, vec3(0.02, 0.01, 0.015), (1.0 - smoothstep(-5.0, -2.0, far.y)) * man * 0.8); if (near.y < -2.0) c = mix(c, hue(), (1.0 - smoothstep(-5.0, -2.0, near.y)) * man);
         c += (fract(sin(dot(gl_FragCoord.xy + uTime, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.018; gl_FragColor = vec4(c, 1.0);
       }`);
   }
-  size(w, h) { this.w = w; this.h = h; const L = LEVELS[this.level], k = Math.min(devicePixelRatio, L.ratio); this.r.setPixelRatio(k); this.r.setSize(w, h, false); const W = Math.max(8, Math.floor(w * k)), H = Math.max(8, Math.floor(h * k)); this.main.setSize(W, H); this.ao.setSize(W >> 1, H >> 1); this.ao2.setSize(W >> 1, H >> 1); this.steps.forEach((t, i) => t.setSize(Math.max(1, W >> (i + 1)), Math.max(1, H >> (i + 1)))); }
+  size(w, h) { this.w = w; this.h = h; this.edges(this.small); const L = LEVELS[this.level], k = Math.min(devicePixelRatio, L.ratio); this.r.setPixelRatio(k); this.r.setSize(w, h, false); const W = Math.max(8, Math.floor(w * k)), H = Math.max(8, Math.floor(h * k)); this.main.setSize(W, H); this.ao.setSize(W >> 1, H >> 1); this.ao2.setSize(W >> 1, H >> 1); this.steps.forEach((t, i) => t.setSize(Math.max(1, W >> (i + 1)), Math.max(1, H >> (i + 1)))); }
+  // Small screens get thicker, stronger edges.
+  edges(small) { this.small = small; const px = (small ? 0.0042 : 0.0026) * this.h; this.last.uniforms.uEdge.value.set(px / this.w, px / this.h, small ? 0.9 : 0.5); }
+  // Where the knights are and what colour each one's edge is.
+  men(players, camera) {
+    const u = this.last.uniforms, v = this.v ??= new THREE.Vector3(); let n = 0;
+    for (const p of players) { if (n > 3) break; const m = u.uMan.value[n]; v.set(p.x, 0, p.z).project(camera); m.x = v.x * 0.5 + 0.5; m.y = v.y * 0.5 + 0.5; v.set(p.x, p.down ? 0.3 : 1.8, p.z).project(camera); m.z = v.x * 0.5 + 0.5; m.w = v.y * 0.5 + 0.5; u.uHue.value[n++].set(p.info.css).convertLinearToSRGB(); } u.uMen.value = n;
+  }
   draw(mat, to, clear = true) { this.tri.material = mat; const a = this.r.autoClear; this.r.autoClear = clear; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); this.r.autoClear = a; }
   render(scene, camera) {
     const r = this.r, L = LEVELS[this.level], tone = r.toneMapping, px = (m, t) => m.uniforms.uPx.value.set(1 / t.width, 1 / t.height); r.setRenderTarget(this.main); r.render(scene, camera); r.toneMapping = THREE.NoToneMapping; const u = this.last.uniforms, info = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
