@@ -62,7 +62,7 @@ Punt and Meat Grinder need the hits before them to land. The list is on the paus
 
 ### Power-ups
 
-Rats drop them, and long runs of kills earn them (the first at 15 in a row): ale (speed), the big sword, the crossbow, a gold breastplate (three free hits), a dragon pepper (swing to breathe fire), garlic (rats near you slow down and suffer), a cold wind (frozen rats shatter), and the cat.
+Rats drop them, and long runs of kills earn them (the first at 15 in a row): ale (speed), the big sword, the crossbow, a gold breastplate (three free hits), a dragon pepper (swing to breathe fire), garlic (rats near you slow down and suffer), a cold wind (frozen rats shatter), and a gang of cats, who run in and eat the rats.
 
 ### Rats
 
@@ -132,6 +132,7 @@ Included here: Cole's eight knight models in `public/assets/knights`, on the Qua
 | `game.js` | Rules: knights, rats, townspeople, waves, pickups. Tune the `RATS` table to change difficulty |
 | `moves.js` | Combinations, alone and together |
 | `powers.js` | Power-ups, and how often each one turns up (`LOOT`) |
+| `cats.js` | The cats: how they look, hunt and eat |
 | `ranks.js` | Levels of rat (`RANKS`), the rats with jobs, when each starts to appear (`muster`), and what they wear |
 | `rats.js` | Draws the horde, and cuts rats in half |
 | `sculpt.js` | The big rats, made entirely in code: the brute, the Dinner Bell and the Lord Mayor. Also the small rats used when there is no art folder |

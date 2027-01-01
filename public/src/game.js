@@ -6,6 +6,7 @@ import { place } from './lobby.js';
 import { Folk, nextName } from './folk.js';
 import { Moves } from './moves.js';
 import { Ranks, Gear } from './ranks.js';
+import { Cats } from './cats.js';
 import { Powers, loot, makeModels, nextGift } from './powers.js';
 
 // hp and damage are in hearts and light sword hits.
@@ -331,8 +332,9 @@ export class Game {
     if (p) { p.knight.blood.value = Math.min(1, p.knight.blood.value + 0.035 * size); }
     if (Math.random() < 0.1 + size * 0.05) this.gore.lens.add(r.boss ? 14 : 1 + (size > 1.5 ? 3 : 0), size > 1.5 ? 1.5 : 1);
     this.stop = Math.max(this.stop, r.boss ? 0.35 : size > 1.5 ? 0.09 : how === 'heavy' ? 0.05 : 0.025);
-    const pop = r.boss || how === 'boom' || how === 'power' || (how === 'heavy' && Math.random() < 0.55) || dmg > r.T.hp * 2.5 || (r.type === 'baby' && Math.random() < 0.5);
+    const eaten = how === 'eaten', pop = eaten ? false : r.boss || how === 'boom' || how === 'power' || (how === 'heavy' && Math.random() < 0.55) || dmg > r.T.hp * 2.5 || (r.type === 'baby' && Math.random() < 0.5);
     if (pop) { this.gore.explode(r.x, y, r.z, size * (r.boss ? 2.4 : 1), dx, dz, force * 0.75 + 1); this.sound.play('gob', { vol: 0.5, x: r.x }); }
+    else if (eaten && T.size < 1.6) this.gore.burst(r.x, y, r.z, 6, 2.5); // the cat has the rest (cats.js)
     else if (how === 'launch') { this.corpse(r, null, dx * force * 1.4, 5.5, dz * force * 1.4, 9); this.gore.spray(r.x, y, r.z, dx, dz, 22, 7); this.gore.pool(r.x, r.z, 1.2 * size + 0.4); }
     else this.slice(r, dx, dz, force);
     if (r.boss) { this.boss = null; this.hud.boss(null); this.shake = 1; this.hud.banner(`${r.name} is soup`, pick(this.story ? JOKES.slice(0, 9) : JOKES)); for (let i = 0; i < 4; i++) this.drop(i > 1 ? loot() : 'cheese', r.x + rand(-2, 2), r.z + rand(-2, 2)); }
@@ -474,15 +476,15 @@ export class Game {
     this.stop = Math.max(0, this.stop - rdt); const dt = this.stop > 0 ? rdt * 0.08 : rdt; this.time = (this.time || 0) + dt; this.shake = Math.max(0, this.shake - rdt * 1.6); this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
     for (const p of [...this.players]) this.updatePlayer(p, dt, rdt);
     const tip = TIPS[this.tips || 0]; if (tip && this.kills >= tip[0] && this.rats.length) { this.tips = (this.tips || 0) + 1; if (this.players.length >= (tip[2] || 1)) this.hud.toast(tip[1], undefined, 6000); }
-    this.updateFolk(dt); this.updateRats(dt); this.updateCorpses(dt); this.updateBolts(dt); this.updateField(dt); this.updateVortex(dt); this.updateHazards(dt); this.updatePowers(dt); this.updateFlourish(dt); if (this.story) this.story.update(dt); else this.updateWaves(dt); this.gore.update(dt); this.draw(); this.hud.update(this);
+    this.updateFolk(dt); this.updateRats(dt); this.updateCorpses(dt); this.updateBolts(dt); this.updateField(dt); this.updateVortex(dt); this.updateHazards(dt); this.updatePowers(dt); this.updateCats(dt); this.updateFlourish(dt); if (this.story) this.story.update(dt); else this.updateWaves(dt); this.gore.update(dt); this.draw(); this.hud.update(this);
   }
   dip(o) { for (const n of this.level.narrows || []) if (o.x > n.x0 && o.x < n.x1 && Math.abs(o.z - n.z) > n.half) return 0.45; return 0; } // swimming
   draw() {
     const { m, q, v, s, e, hordes, gear } = this; gear.begin();
     for (const r of this.rats) { if (r.away) continue; q.setFromEuler(e.set(r.ball ? -r.ball.t * 13 : r.y > 0.1 && r.state !== 'latched' ? -r.vy * 0.06 : 0, r.yaw, 0)); const sq = r.state === 'windup' ? 1 - Math.sin(Math.min(1, r.t / r.wind) * Math.PI) * 0.15 : 1; m.compose(v.set(r.x, r.y - this.dip(r), r.z), q, s.set(r.scale, r.scale * sq, r.scale)); const hot = r.state === 'windup' && !(r.ice > 0) ? 0.5 : 0, h = r.ice > 0 ? FROZEN : r.burn > 0 ? BURNING : r.hue || PLAIN; hordes[r.look].push(m, r.anim, r.at, { gore: r.gore, flash: r.flash * (r.type === 'monster' ? 0.22 : 0.6), r: r.tint * h[0] + hot, g: r.tint * h[1] * (1 - hot * 0.5), b: r.tint * h[2] * (1 - hot * 0.5) }); if (r.wears) gear.put(r.wears, m, hordes[r.look], r.anim, r.at); }
     for (const c of this.corpses) { const h = c.hue || PLAIN; q.setFromEuler(e.set(c.pitch, c.yaw, c.roll)); m.compose(v.set(c.x, c.y - this.dip(c), c.z), q, s.setScalar(c.scale)); hordes[c.look].push(m, c.clip, c.at, { gore: c.gore, cut: c.cut, r: c.tint * h[0], g: c.tint * 0.9 * h[1], b: c.tint * 0.9 * h[2] }); }
-    gear.end();
+    gear.end(); this.drawCats();
     for (const k in hordes) hordes[k].flush?.();
   }
 }
-Object.assign(Game.prototype, Moves, Ranks, Powers);
+Object.assign(Game.prototype, Moves, Ranks, Powers, Cats);
