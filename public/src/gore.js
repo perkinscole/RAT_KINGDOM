@@ -4,6 +4,7 @@ import { rand, pick, clamp, page } from './util.js';
 
 const PIXELS = 39;          // stain detail, per metre of ground
 const DROPS = 2600;
+const SLICES = 8, TICK = 1 / 15; // blood on the ground dries a slice at a time, so no frame has to do it all
 const CELL = 0.5;           // coarse copy on the CPU, to know who is standing in blood
 
 const smooth = (g, pts) => { g.beginPath(); const n = pts.length; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; if (i) g.quadraticCurveTo(a[0], a[1], mx, my); else g.moveTo(mx, my); } const a = pts[0], b = pts[1]; g.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); g.fill(); };
@@ -42,10 +43,13 @@ class Ground {
         void main() { float c = cos(iB.y), s = sin(iB.y); vec2 p = position.xy * iA.zw; p = vec2(c * p.x - s * p.y, s * p.x + c * p.y) + iA.xy;
           vec2 cell = vec2(mod(iB.x, 4.0), 1.0 - floor(iB.x / 4.0)); vUv = (uv * 0.98 + 0.01 + cell) / vec2(4.0, 2.0); vK = iB.z;
           gl_Position = vec4((p - vec2(area.x, -area.y)) / area.zw * 2.0, 0.0, 1.0); }`,
-      fragmentShader: 'uniform sampler2D atlas; varying vec2 vUv; varying float vK; void main() { gl_FragColor = vec4(texture2D(atlas, vUv).a * vK, 0.0, 0.0, 0.0); }',
+      fragmentShader: 'uniform sampler2D atlas; varying vec2 vUv; varying float vK; void main() { gl_FragColor = vec4(vec2(texture2D(atlas, vUv).a * vK), 0.0, 0.0); }', // red: wet. green: the stain it leaves
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false;
-    this.scene = new THREE.Scene(); this.scene.add(this.mesh);
+    // Takes a little wetness, and less of the stain, off one slice. Thin edges go first, so pools shrink as they dry.
+    this.dry = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { uFrom: { value: 0 }, uWide: { value: 0 }, uLoss: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.ReverseSubtractEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+      vertexShader: 'uniform float uFrom, uWide; void main() { gl_Position = vec4((uFrom + (position.x * 0.5 + 0.5) * uWide) * 2.0 - 1.0, position.y, 0.0, 1.0); }', fragmentShader: 'uniform vec2 uLoss; void main() { gl_FragColor = vec4(uLoss, 0.0, 0.0); }' })); this.dry.frustumCulled = false; this.dry.renderOrder = -1;
+    this.scene = new THREE.Scene(); this.scene.add(this.mesh, this.dry); this.slice = this.due = this.damp = 0; this.calm = false;
   }
   // Which patch of the world can hold stains: centre and size in metres.
   setField({ x, z, w, h }) {
@@ -54,7 +58,7 @@ class Ground {
     this.tex.value = this.target.texture; this.area.value.set(x, z, w, h); this.texel.value.set(1 / W, 1 / H); this.grid = new Float32Array(this.f.nx * this.f.nz); this.clear();
   }
   cell(x, z) { const f = this.f, i = Math.floor((x - f.x + f.w / 2) / CELL), j = Math.floor((z - f.z + f.h / 2) / CELL); return i >= 0 && j >= 0 && i < f.nx && j < f.nz ? j * f.nx + i : -1; }
-  clear() { const r = this.renderer, old = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(); r.setRenderTarget(this.target); r.setClearColor(0, 0); r.clear(); r.setRenderTarget(null); r.setClearColor(old, a); this.grid.fill(0); this.n = 0; }
+  clear() { const r = this.renderer, old = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(); r.setRenderTarget(this.target); r.setClearColor(0, 0); r.clear(); r.setRenderTarget(null); r.setClearColor(old, a); this.grid.fill(0); this.n = this.damp = 0; }
   // angle: 0 points the stamp along +x. World z runs down the texture.
   stamp(x, z, w, h, cell, angle, k) {
     if (this.n >= this.max) return;
@@ -62,20 +66,25 @@ class Ground {
     const c = w > 0.4 ? this.cell(x, z) : -1; if (c >= 0) this.grid[c] += w * w * k * 0.5;
   }
   wet(x, z) { const c = this.cell(x, z); return c < 0 ? 0 : this.grid[c]; }
-  flush() {
-    if (!this.n) return;
-    this.geo.instanceCount = this.n; this.a.needsUpdate = this.b.needsUpdate = true;
+  flush(dt = 0) {
+    // Wet blood lasts about 45 seconds, or 27 when someone is on a small screen. Its stain lasts two minutes.
+    if (this.n) this.damp = 150; this.damp -= dt; this.due = this.damp > 0 ? Math.min(this.due + dt / TICK, SLICES) : 0;
+    const k = Math.min(Math.floor(this.due), SLICES - this.slice), u = this.dry.material.uniforms; this.dry.visible = k > 0;
+    if (k) { u.uFrom.value = this.slice / SLICES; u.uWide.value = k / SLICES; u.uLoss.value.set(this.calm ? 5 : 3, 1).divideScalar(255); this.due -= k; this.slice += k; if (this.slice === SLICES) { this.slice = 0; const g = this.grid; for (let i = 0; i < g.length; i++) g[i] *= 0.95; } }
+    if (!this.n && !k) return;
+    this.mesh.visible = this.n > 0; this.geo.instanceCount = this.n; this.a.needsUpdate = this.b.needsUpdate = true;
     const r = this.renderer, auto = r.autoClear; r.autoClear = false; r.setRenderTarget(this.target); r.render(this.scene, this.cam); r.setRenderTarget(null); r.autoClear = auto; this.n = 0;
   }
-  // Adds wet, shiny blood to any flat ground material.
+  // Adds wet, shiny blood, and the dull stains it dries to, to any flat ground material.
   apply(material) {
     const surface = material.onBeforeCompile; material.onBeforeCompile = (s, r) => {
       s.uniforms.bloodTex = this.tex; s.uniforms.bloodArea = this.area; s.uniforms.bloodTexel = this.texel;
       s.vertexShader = 'varying vec3 vWorldB;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvWorldB = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       s.fragmentShader = `uniform sampler2D bloodTex; uniform vec4 bloodArea; uniform vec2 bloodTexel; varying vec3 vWorldB;
-        float bloodAt(vec2 o) { return texture2D(bloodTex, vec2(vWorldB.x - bloodArea.x, bloodArea.y - vWorldB.z) / bloodArea.zw + 0.5 + o).r; }\n` + s.fragmentShader
+        vec2 bloodTwo(vec2 o) { return texture2D(bloodTex, vec2(vWorldB.x - bloodArea.x, bloodArea.y - vWorldB.z) / bloodArea.zw + 0.5 + o).rg; } float bloodAt(vec2 o) { return bloodTwo(o).r; }\n` + s.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
-          vec2 bin = step(abs(vec2(vWorldB.x - bloodArea.x, vWorldB.z - bloodArea.y)), bloodArea.zw * 0.5); float bl = bloodAt(vec2(0.0)) * bin.x * bin.y; float wet = smoothstep(0.1, 0.3, bl); float thick = smoothstep(0.3, 1.0, bl);
+          vec2 bin = step(abs(vec2(vWorldB.x - bloodArea.x, vWorldB.z - bloodArea.y)), bloodArea.zw * 0.5); vec2 b2 = bloodTwo(vec2(0.0)) * bin.x * bin.y; float bl = b2.r; float wet = smoothstep(0.1, 0.3, bl); float thick = smoothstep(0.3, 1.0, bl);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.2, 0.18) + vec3(0.022, 0.001, 0.002), smoothstep(0.1, 0.35, b2.g) * 0.85);
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.25, 0.003, 0.006), vec3(0.09, 0.0, 0.002), thick), wet * 0.95);`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.18, wet);')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -112,8 +121,9 @@ function gibKinds() {
 class Lens {
   constructor(canvas) { this.c = canvas; this.g = canvas.getContext('2d'); this.blobs = []; }
   add(n, size = 1) {
+    if (this.calm) n = Math.ceil(n / 2);
     for (let i = 0; i < n && this.blobs.length < 40; i++) {
-      const edge = Math.random() < 0.7; let x = rand(), y = rand();
+      const edge = this.calm || Math.random() < 0.7; let x = rand(), y = rand();
       if (edge) { if (Math.random() < 0.5) x = pick([rand(0.12), 1 - rand(0.12)]); else y = pick([rand(0.12), 1 - rand(0.15)]); }
       const pts = []; for (let j = 0; j < 12; j++) pts.push(rand(0.65, 1.25));
       this.blobs.push({ x, y, r: rand(0.008, 0.032) * size, pts, life: rand(2, 4), t: 0, drip: Math.random() < 0.6 ? rand(0.015, 0.05) : 0, len: 0, sats: Array.from({ length: 5 }, () => [rand(-2.4, 2.4), rand(-2.4, 2.4), rand(0.08, 0.3)]) });
@@ -149,6 +159,8 @@ export class Gore {
     this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.a = new THREE.Vector3(); this.b = new THREE.Vector3(); this.c = new THREE.Vector3(); this.up = new THREE.Vector3(0, 1, 0);
   }
   setField(f) { this.ground.setField(f); }
+  // For small screens: still plenty of blood, but it dries sooner and keeps to the edges of the lens.
+  set calm(on) { this.ground.calm = this.lens.calm = on; }
   reset() { this.ground.clear(); this.lens.clear(); this.s.fill(0); this.jets.length = 0; for (const k of Object.values(this.kinds)) k.list.length = 0; }
   drop(x, y, z, vx, vy, vz, size) { const i = this.head; this.head = (i + 1) % DROPS; this.p.set([x, y, z], i * 3); this.v.set([vx, vy, vz], i * 3); this.s[i] = size; }
   // A spray of n drops heading along (dx, dz).
@@ -197,7 +209,7 @@ export class Gore {
       }
       k.mesh.count = i; k.mesh.instanceMatrix.needsUpdate = true;
     }
-    this.ground.flush(); this.lens.update(dt);
+    this.ground.flush(dt); this.lens.update(dt);
   }
   // Kicks loose bits away, for explosions and running feet.
   kick(x, z, radius, force) { for (const k of Object.values(this.kinds)) for (const g of k.list) { const dx = g.x - x, dz = g.z - z, d = Math.hypot(dx, dz); if (d < radius) { const f = force * (1 - d / radius) / (d || 1); g.vx = dx * f; g.vz = dz * f; g.vy = rand(1, 3) * force * 0.25; g.rest = false; g.w = rand(6, 16); } } }

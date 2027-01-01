@@ -77,6 +77,7 @@ Stand next to a fallen knight to revive them. Dodge to shake off babies. Hit a r
 Scan the code in the lobby, or on the pause screen to join mid-fight. There is no app to install.
 
 - **Join** shows the game and the buttons on the phone, so nobody needs a TV. **Controller only** is for when you can see a big screen.
+- When anyone is watching on a phone, the shared picture comes closer, outlines get thicker, and blood on the ground dries sooner.
 - iPhones are reminded to hide Safari's toolbar, which makes the picture bigger.
 - When you play from your own computer, the phone must be on the same Wi-Fi as the computer. Guest and school networks often stop devices from seeing each other. A phone hotspot that the computer joins works instead.
 - The first time, macOS may ask whether Node may accept incoming connections. Choose Allow.

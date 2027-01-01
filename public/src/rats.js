@@ -88,7 +88,7 @@ function patch(material, tex, verts, colour, flesh, shell) {
     }
     s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', /* glsl */`
       #include <color_fragment>
-      diffuseColor.rgb *= vTint.rgb;
+      float ratLive = step(1.5, vTint.a); diffuseColor.rgb *= vTint.rgb; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.35 + 0.03, ratLive);
       #ifdef FLESH
         float ratSkin = fSkin(vRest);
         if (vMat.z > 0.5) {
@@ -114,9 +114,9 @@ function patch(material, tex, verts, colour, flesh, shell) {
         totalEmissiveRadiance += diffuseColor.rgb * vMat.y;
       #endif
       if (meat) totalEmissiveRadiance += vec3(0.16, 0.0, 0.0);
-      totalEmissiveRadiance += vec3(1.0, 0.85, 0.7) * max(vTint.a, 0.0);
+      totalEmissiveRadiance += vec3(1.0, 0.85, 0.7) * (vTint.a - ratLive * 2.0);
       { vec3 nr = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); float rim = 1.0 - abs(dot(nr, normalize(vViewPosition))); totalEmissiveRadiance += (diffuseColor.rgb + 0.04) * vec3(0.55, 0.65, 0.9) * (0.1 + rim * rim * 0.9) * 1.0; } // so black rats never vanish into the dark
-    `);
+    `).replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = ratLive > 0.5 ? 8.0 : 1.0;');
   };
   return material;
 }
@@ -154,16 +154,17 @@ class Horde {
     for (let i = 0; i < 16; i++) out.elements[i] = A[i] + (Z[i] - A[i]) * k; return out;
   }
   // clip time is 0..1. Looping clips wrap, the others hold their last frame.
-  push(matrix, clip, t, { gore = 0, cut = null, flash = 0, r = 1, g = 1, b = 1 }) {
+  // live: still dangerous, so it gets a pale edge (look.js) and is never as red as the floor.
+  push(matrix, clip, t, { live = false, gore = 0, cut = null, flash = 0, r = 1, g = 1, b = 1 }) {
     if (this.n >= CAPACITY) return;
     const c = this.clips[clip], i = this.n++;
     let a, z, f;
     if (c.loop) { f = (((t % 1) + 1) % 1) * c.frames; a = Math.floor(f) % c.frames; z = (a + 1) % c.frames; }
     else { f = Math.min(Math.max(t, 0), 1) * (c.frames - 1); a = Math.floor(f); z = Math.min(a + 1, c.frames - 1); }
     this.mesh.setMatrixAt(i, matrix);
-    this.anim.setXYZW(i, c.start + a, c.start + z, f - Math.floor(f), gore);
+    this.anim.setXYZW(i, c.start + a, c.start + z, f - Math.floor(f), live ? Math.min(gore, 0.3) : gore);
     if (cut) this.cut.setXYZW(i, cut.x, cut.y, cut.z, cut.w); else this.cut.setXYZW(i, 0, 0, 0, 0);
-    this.tint.setXYZW(i, r, g, b, flash);
+    this.tint.setXYZW(i, r, g, b, Math.min(flash, 1) + (live ? 2 : 0));
   }
   flush() {
     this.mesh.count = this.n;

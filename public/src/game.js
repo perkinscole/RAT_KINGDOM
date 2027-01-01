@@ -134,7 +134,7 @@ export class Game {
     const K = p.knight; K.root.position.set(p.x, 0, p.z); let yaw = p.yaw; const a = p.act;
     if (a?.kind === 'H') yaw += clamp((a.t - 0.1) / 0.5, 0, 1) * Math.PI * 4; if (a?.whirl) yaw += clamp(a.t / a.dur, 0, 1) * Math.PI * 2 * a.whirl;
     K.root.rotation.y = yaw; const s = p.big > 0 ? 1.95 : 1; K.sword.scale.setScalar(damp(K.sword.scale.x, s, 8, dt)); K.wield(p.bow > 0 && !p.down && a?.kind !== 'H' && !a?.run); K.cape.rotation.x += (clamp(Math.hypot(p.vx, p.vz) * 0.1, 0, 0.7) + Math.sin(this.time * 9 + p.i) * 0.05 - (p.capeX || 0)) * 0.2; p.capeX = damp(p.capeX || 0, clamp(Math.hypot(p.vx, p.vz) * 0.1, 0, 0.7), 8, dt);
-    K.root.visible = !(p.inv > 0 && !p.down && !a && Math.sin(this.time * 38) > 0.5); K.update(dt);
+    K.who.value = this.phase === 'idle' ? 1 : -8; K.root.visible = true; K.pale.value = p.inv > 0 && !p.down && !a && Math.sin(this.time * 38) > 0.3 ? 1 : 0; if (!p.down) K.blood.value = damp(K.blood.value, 0, 0.17, dt); K.update(dt); // blood runs off in a few seconds
     this.aura(p); p.ring.position.set(p.x, 0.035, p.z); const r = p.down ? 1.9 : 0.62; p.ring.scale.setScalar(damp(p.ring.scale.x, r, 10, dt)); p.ring.material.opacity = p.down ? 0.45 + Math.sin(this.time * 8) * 0.3 : 0.75; p.ring.visible = !p.dead;
   }
   // What a friend across the room needs to see: how much block is left, and whether the big one is ready.
@@ -328,7 +328,7 @@ export class Game {
   killRat(r, dx, dz, force, p, how, dmg) {
     const T = r.T, size = T.size * r.scale, y = T.mid * r.scale + r.y; if (r.state === 'latched') r.host.latched--; this.kills++; if (p) p.stats.kills++; this.combo++; this.comboT = 3; this.best = Math.max(this.best, this.combo); if (nextGift(this.combo - 1) === this.combo) this.gift(r); if (!r.boss) this.lastRites(r, how);
     this.sound.squelch(size); this.sound.play('flesh', { vol: 0.5, x: r.x }); if (Math.random() < 0.5) this.sound.play('squeak', { vol: 0.5, rate: r.type === 'monster' ? 0.6 : 1.1, x: r.x });
-    if (p) { p.knight.blood.value = Math.min(1, p.knight.blood.value + 0.035 * size); }
+    if (p) { p.knight.blood.value = Math.min(0.7, p.knight.blood.value + 0.035 * size); }
     if (Math.random() < 0.1 + size * 0.05) this.gore.lens.add(r.boss ? 14 : 1 + (size > 1.5 ? 3 : 0), size > 1.5 ? 1.5 : 1);
     this.stop = Math.max(this.stop, r.boss ? 0.35 : size > 1.5 ? 0.09 : how === 'heavy' ? 0.05 : 0.025);
     const pop = r.boss || how === 'boom' || how === 'power' || (how === 'heavy' && Math.random() < 0.55) || dmg > r.T.hp * 2.5 || (r.type === 'baby' && Math.random() < 0.5);
@@ -479,7 +479,7 @@ export class Game {
   dip(o) { for (const n of this.level.narrows || []) if (o.x > n.x0 && o.x < n.x1 && Math.abs(o.z - n.z) > n.half) return 0.45; return 0; } // swimming
   draw() {
     const { m, q, v, s, e, hordes, gear } = this; gear.begin();
-    for (const r of this.rats) { if (r.away) continue; q.setFromEuler(e.set(r.ball ? -r.ball.t * 13 : r.y > 0.1 && r.state !== 'latched' ? -r.vy * 0.06 : 0, r.yaw, 0)); const sq = r.state === 'windup' ? 1 - Math.sin(Math.min(1, r.t / r.wind) * Math.PI) * 0.15 : 1; m.compose(v.set(r.x, r.y - this.dip(r), r.z), q, s.set(r.scale, r.scale * sq, r.scale)); const hot = r.state === 'windup' && !(r.ice > 0) ? 0.5 : 0, h = r.ice > 0 ? FROZEN : r.burn > 0 ? BURNING : r.hue || PLAIN; hordes[r.look].push(m, r.anim, r.at, { gore: r.gore, flash: r.flash * (r.type === 'monster' ? 0.22 : 0.6), r: r.tint * h[0] + hot, g: r.tint * h[1] * (1 - hot * 0.5), b: r.tint * h[2] * (1 - hot * 0.5) }); if (r.wears) gear.put(r.wears, m, hordes[r.look], r.anim, r.at); }
+    for (const r of this.rats) { if (r.away) continue; q.setFromEuler(e.set(r.ball ? -r.ball.t * 13 : r.y > 0.1 && r.state !== 'latched' ? -r.vy * 0.06 : 0, r.yaw, 0)); const sq = r.state === 'windup' ? 1 - Math.sin(Math.min(1, r.t / r.wind) * Math.PI) * 0.15 : 1; m.compose(v.set(r.x, r.y - this.dip(r), r.z), q, s.set(r.scale, r.scale * sq, r.scale)); const hot = r.state === 'windup' && !(r.ice > 0) ? 0.5 : 0, h = r.ice > 0 ? FROZEN : r.burn > 0 ? BURNING : r.hue || PLAIN; hordes[r.look].push(m, r.anim, r.at, { live: true, gore: r.gore, flash: r.flash * (r.type === 'monster' ? 0.22 : 0.6), r: r.tint * h[0] + hot, g: r.tint * h[1] * (1 - hot * 0.5), b: r.tint * h[2] * (1 - hot * 0.5) }); if (r.wears) gear.put(r.wears, m, hordes[r.look], r.anim, r.at); }
     for (const c of this.corpses) { const h = c.hue || PLAIN; q.setFromEuler(e.set(c.pitch, c.yaw, c.roll)); m.compose(v.set(c.x, c.y - this.dip(c), c.z), q, s.setScalar(c.scale)); hordes[c.look].push(m, c.clip, c.at, { gore: c.gore, cut: c.cut, r: c.tint * h[0], g: c.tint * 0.9 * h[1], b: c.tint * 0.9 * h[2] }); }
     gear.end();
     for (const k in hordes) hordes[k].flush?.();

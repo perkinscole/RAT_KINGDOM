@@ -101,12 +101,16 @@ function endVideo() { if (mode !== 'video') return; video.pause(); if (movie) { 
 game.onOver = () => { overT = 0; };
 video.addEventListener('ended', endVideo);
 
+// If anyone sees the game on a phone, here or as a friend elsewhere, the picture is made for a small screen: closer, with
+// thicker outlines, and blood that clears sooner. Everyone shares the one picture.
+let small;
+function suit() { const s = touch || online.small; if (s === small) return; small = s; gore.calm = s; look.edges(s); }
 const cam = { x: 0, z: 0, d: 25, a: 0.24, y: 0.8 };
 function updateCamera(dt, t) {
-  let x = 0, z = 0, d = 27; const V = game.level.view, F = game.story?.focus;
+  let x = 0, z = 0, d = 27, hold = null; const V = game.level.view, F = game.story?.focus;
   if (mode === 'title' || mode === 'video' || mode === 'lobby') { x = Math.sin(t * 0.12) * 3; z = 0.5; d = mode === 'lobby' ? 15 : 25; if (mode === 'lobby') { x = 0; z = 4.4; } }
   else { // Follow everyone, and pull back until they all fit.
-    const live = game.players.filter((p) => !p.dead); if (live.length) { const xs = live.map((p) => p.x), zs = live.map((p) => p.z), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs); x = (x0 + x1) / 2; z = (z0 + z1) / 2; d = clamp(Math.max((x1 - x0 + 7) / (0.6 * camera.aspect), (z1 - z0 + 7) / 0.7), 16.5, 33); } x = clamp(x + (game.guide ? 2.5 : 0), V.x0, V.x1); z = clamp(z, V.z0, V.z1) + d * 0.085; if (F) { x = F.x; z = F.z; d = F.d; if (F.cut) { F.cut = false; Object.assign(cam, { x, z, d, a: F.a, y: F.y }); } } }
+    const live = game.players.filter((p) => !p.dead); if (live.length) { const xs = live.map((p) => p.x), zs = live.map((p) => p.z), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs); x = (x0 + x1) / 2; z = (z0 + z1) / 2; hold = [x0, x1, z0, z1]; const edge = small ? 5 : 7; d = clamp(Math.max((x1 - x0 + edge) / (0.6 * camera.aspect), (z1 - z0 + edge) / 0.7), small ? 13 : 16.5, small ? 28 : 33); } x = clamp(x + (game.guide ? 2.5 : 0), V.x0, V.x1); z = clamp(z, V.z0, V.z1) + d * 0.085; if (small && hold) { const [x0, x1, z0, z1] = hold, keep = (v, a, b, r) => (b - a > r * 2 ? v : clamp(v, b - r, a + r)); x = keep(x, x0, x1, d * 0.36); z = keep(z, z0, z1, d * 0.2); } /* this close, the level's limits could push a knight off the edge */ if (F) { x = F.x; z = F.z; d = F.d; if (F.cut) { F.cut = false; Object.assign(cam, { x, z, d, a: F.a, y: F.y }); } } }
   cam.x = damp(cam.x, x, 3, dt); cam.z = damp(cam.z, z, 3, dt); cam.d = damp(cam.d, d, 2.2, dt);
   game.view.x = sound.cx = cam.x; game.view.d = cam.d; const s = game.shake * game.shake * 0.7, want = mode === 'lobby' ? 0.36 : mode === 'title' || mode === 'video' ? 0.24 : F?.a || V.tilt || 0.86, a = cam.a = damp(cam.a, want, 3, dt);
   camera.position.set(cam.x + rand(-s, s), cam.y + Math.sin(a) * cam.d + rand(-s, s), cam.z + Math.cos(a) * cam.d); camera.lookAt(cam.x + rand(-s, s) * 0.5, mode === 'title' || mode === 'video' ? 7.5 : (cam.y = damp(cam.y, F?.y || 0.8, 3, dt)), cam.z);
@@ -135,7 +139,7 @@ function frame(dt, t) {
     world.update(dt, game, mode === 'video' ? 0 : cam.x, mode === 'video' ? 0 : cam.z);
   }
   document.body.toggleAttribute('data-scene', mode === 'play' && !!game.story?.focus); phones.update(game, mode, paused, kindName(kind)); handy?.update(mode, paused, game);
-  if (mode !== 'video') updateCamera(dt, t); camera.updateMatrixWorld(); hud.tags(game, camera); input.endFrame();
+  suit(); if (mode !== 'video') updateCamera(dt, t); camera.updateMatrixWorld(); look.men(game.players, camera); hud.tags(game, camera); input.endFrame();
 }
 
 hud.screen('title'); go('title'); $('loading').hidden = true;
