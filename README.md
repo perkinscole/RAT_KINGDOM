@@ -64,22 +64,24 @@ There are eight knights to choose from. Hayleigh fights with a poleaxe. When Sam
 
 Stand next to a fallen knight to revive them. Dodge to shake off babies. Hit a red keg, then leave.
 
-## Phones as controllers
+## Phones
 
 Scan the code in the lobby, or on the pause screen to join mid-fight. There is no app to install.
 
-- The phone must be on the same Wi-Fi as the computer. Guest and school networks often stop devices from seeing each other. A phone hotspot that the computer joins works instead.
+- **Join** shows the game and the buttons on the phone, so nobody needs a TV. **Controller only** is for when you can see a big screen.
+- iPhones are reminded to hide Safari's toolbar, which makes the picture bigger.
+- When you play from your own computer, the phone must be on the same Wi-Fi as the computer. Guest and school networks often stop devices from seeing each other. A phone hotspot that the computer joins works instead.
 - The first time, macOS may ask whether Node may accept incoming connections. Choose Allow.
 - If the page doesn't load, the computer may be on two networks. Click the code to try the other one.
 - If a phone locks or drops out, it gets its knight back when it reconnects within 25 seconds.
 
-Other devices on the Wi-Fi can open only the controller page, not the game or your art, and joining needs the code, which changes each time the game starts.
+Other devices on the Wi-Fi can open only the page for watching and playing along, not the game's files or your art, and joining needs the code, which changes each time the game starts.
 
 ## Friends on the internet
 
 Click **Play with friends online** in the lobby or on the pause screen, wait for it to say it is ready, then click again to copy the link and send it. Friends open it in a browser with nothing to install. They see and hear your game live, and play with:
 
-- **Their phone as the controller,** by scanning the code shown on their own screen. Several people in one room can do this.
+- **Their phone,** by scanning the code shown on their own screen and choosing **Controller only**. Several people in one room can do this.
 - **Only a phone,** by opening the link on it. The game and the buttons are both on the phone.
 - **A keyboard and mouse, or controllers.** They press Space or a controller button to join.
 

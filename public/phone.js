@@ -33,7 +33,7 @@ function receive(m) {
   $('hearts').innerHTML = Array.from({ length: m.max }, (_, i) => `<i style="--f:${Math.max(0, Math.min(1, m.hp - i)) * 100}%"></i>`).join('');
   $('hearts').hidden = m.mode === 'lobby';
   $('spin').classList.toggle('ready', m.ready); $('dodge').classList.toggle('now', m.latched && !m.down);
-  const play = m.mode === 'play'; $('note').textContent = !play ? '' : m.dead ? 'Dead for now. Well done.' : m.down ? 'You are down. Call for help!' : m.latched ? 'Dodge! Baby on board' : m.has || '';
+  const play = m.mode === 'play'; document.body.classList.toggle('play', play); $('note').textContent = !play ? '' : m.dead ? 'Dead for now. Well done.' : m.down ? 'You are down. Call for help!' : m.latched ? 'Dodge! Baby on board' : m.has || '';
   $('start').hidden = play; $('start').textContent = { lobby: 'Start the fight', over: m.won ? 'Carry on' : 'Try again', paused: 'Carry on' }[m.mode] || 'Start';
   $('prev').hidden = $('next').hidden = m.mode !== 'lobby' && m.mode !== 'paused';
   $('mode').hidden = m.mode !== 'lobby'; $('mode').textContent = `${m.kind}. Tap to change`;
@@ -56,6 +56,12 @@ async function shortcut(m) {
 }
 (function loop() { if (dirty) send(); requestAnimationFrame(loop); })();
 setInterval(() => { if (performance.now() - lastSent > 900) send(); }, 300);
+
+// An iPhone won't let a page fill the screen by itself, so the player has to put Safari's toolbar away. Goes when it's done.
+const safari = /iPhone|iPod/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|GSA\//.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches;
+let told = !safari; try { told ||= !!sessionStorage.ratRoom; } catch { /* private window */ }
+function room() { const wide = innerWidth > innerHeight, full = innerHeight >= (wide ? Math.min(screen.width, screen.height) - 30 : Math.max(screen.width, screen.height) - 75); $('room').hidden = told || full; }
+$('roomok').addEventListener('click', () => { told = true; try { sessionStorage.ratRoom = 1; } catch { /* private window */ } room(); }); addEventListener('resize', room); room();
 
 // Stick: starts wherever the thumb lands.
 const area = $('stick'), base = $('base'), knob = $('knob'), R = 58; let finger = null, cx = 0, cy = 0;

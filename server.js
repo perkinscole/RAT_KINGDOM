@@ -8,7 +8,7 @@ const relay = require('./relay');
 
 const PORT = Number(process.env.PORT) || 8666;
 const PUBLIC = path.join(__dirname, 'public');
-const PHONE_FILES = new Set(['/phone.html', '/phone.css', '/phone.js']);
+const PHONE_FILES = new Set(['/phone.html', '/phone.css', '/phone.js', '/friend.html', '/friend.css', '/friend.js', '/style.css', '/vendor/qrcode.js']);
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.png': 'image/png', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.mp4': 'video/mp4',
@@ -22,7 +22,7 @@ const originalDir = originalName && path.join(artDir, originalName);
 
 function resolve(req) {
   let p = decodeURIComponent(req.url.split('?')[0]);
-  if (p === '/phone') p = '/phone.html';
+  if (p === '/phone') p = '/phone.html'; if (p === '/play') p = '/friend.html';
   if (!PHONE_FILES.has(p) && !relay.isHostPage(req)) return null;
   let root = PUBLIC;
   let rel = p === '/' ? '/index.html' : p;

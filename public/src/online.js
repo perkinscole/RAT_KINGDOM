@@ -20,8 +20,8 @@ class FarPad extends PhonePad {
 }
 
 class Friend {
-  constructor(id, name, on, line) {
-    this.line = line; this.id = id; this.name = name; this.on = on; this.seq = -1; this.pads = new Map(); this.queue = []; this.up = false; this.born = performance.now();
+  constructor(id, name, on, line, small) {
+    this.small = small; this.line = line; this.id = id; this.name = name; this.on = on; this.seq = -1; this.pads = new Map(); this.queue = []; this.up = false; this.born = performance.now();
     const pc = this.pc = new RTCPeerConnection({ iceServers: on.ice });
     const v = pc.addTransceiver(on.picture(), { direction: 'sendonly', sendEncodings: [{ maxBitrate: 5e6, maxFramerate: 60 }] }); this.video = v.sender;
     pc.addTransceiver(on.sound.tap(), { direction: 'sendonly' });
@@ -74,7 +74,7 @@ export class Online {
     const main = await new Promise((r) => { if (!navigator.locks) r(true); else navigator.locks.request('rat-host', { ifAvailable: true }, (l) => { r(!!l); return l && new Promise(() => {}); }).catch(() => r(true)); });
     let secret = fresh(); try { const s = main ? localStorage : sessionStorage; secret = s.ratHost ||= secret; } catch { /* private window */ }
     const room = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret)))].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 24);
-    this.status({ state: 'on', door: location.origin.replace(/^http/, 'ws'), secret, url: `${location.origin}/play?k=${room}` }); return `${location.origin}/phone?k=${room}`;
+    this.status({ state: 'on', door: location.origin.replace(/^http/, 'ws'), secret, url: `${location.origin}/play?k=${room}` }); return this.state.url;
   }
   status(m) {
     if (this.door && !m.door) return; // the front door stays open even if this computer's own server restarts
@@ -83,7 +83,7 @@ export class Online {
     this.draw();
   }
   get shown() { return this.door && !this.through ? 'lost' : this.state.state; }
-  count() { this.draw(); const n = this.up.length; for (const f of this.up) { const p = f.video.getParameters(); if (p.encodings?.[0]) { p.encodings[0].maxBitrate = n > 1 ? 3.5e6 : 5e6; p.encodings[0].maxFramerate = n > 1 ? 30 : 60; p.degradationPreference = 'maintain-framerate'; f.video.setParameters(p).catch(() => {}); } } }
+  count() { this.draw(); const n = this.up.length; for (const f of this.up) { const p = f.video.getParameters(); if (p.encodings?.[0]) { p.encodings[0].maxBitrate = f.small ? 2.5e6 : n > 1 ? 3.5e6 : 5e6; p.encodings[0].maxFramerate = n > 1 ? 30 : 60; p.degradationPreference = 'maintain-framerate'; f.video.setParameters(p).catch(() => {}); } } }
   get up() { return [...this.friends.values()].filter((f) => f.up); }
   draw() {
     const n = this.up.length, who = n ? `${n} ${n === 1 ? 'screen' : 'screens'} connected. ` : '', s = this.state;
@@ -91,7 +91,7 @@ export class Online {
     for (const x of this.boxes) { x.children[0].textContent = a; x.children[1].textContent = b; }
   }
   hear(id, m, line) {
-    if (m.t === 'ready') { const old = this.friends.get(id); if (old) this.drop(old, true); const f = new Friend(id, clean(m.name), this, line); f.turn = m.n; this.friends.set(id, f); return; }
+    if (m.t === 'ready') { const old = this.friends.get(id); if (old) this.drop(old, true); const f = new Friend(id, clean(m.name), this, line, m.small === true); f.turn = m.n; this.friends.set(id, f); return; }
     const f = this.friends.get(id); if (f && m.n === f.turn) f.hear(m);
   }
   drop(f, quiet = false) { if (f.shut) return; f.close(); if (this.friends.get(f.id) === f) this.friends.delete(f.id); if (!this.friends.size) { this.mirror.stop(); this.track?.stop(); this.track = null; } if (!quiet) this.count(); }

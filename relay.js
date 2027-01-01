@@ -23,7 +23,7 @@ function addresses() {
 
 function attach(server, port) {
   const room = new Room();
-  const info = () => ({ t: 'info', code, urls: addresses().map((a) => `http://${a}:${port}/phone?k=${code}`) });
+  const info = () => ({ t: 'info', code, urls: addresses().map((a) => `http://${a}:${port}/play?k=${code}`) });
   let known = ''; setInterval(() => { const i = info(), s = JSON.stringify(i); if (room.host && s !== known) { known = s; room.tell(i); } }, 4000).unref();
 
   // Everything that arrives over the internet comes through here, and needs the long key from the link.
@@ -36,13 +36,13 @@ function attach(server, port) {
     const url = parse(req.url), key = req.headers['sec-websocket-key'], role = url?.pathname;
     let origin = ''; try { origin = new URL(req.headers.origin).host; } catch { /* refused below */ }
     if (!key || origin !== req.headers.host) return refuse(sock);
-    if (role === '/ws/host' ? !isHostPage(req) : role !== '/ws/phone') return refuse(sock);
+    if (role === '/ws/host' ? !isHostPage(req) : !['/ws/phone', '/ws/friend'].includes(role)) return refuse(sock);
     if (role === '/ws/host') {
       const i = info(); known = JSON.stringify(i);
       room.open(accept(sock, key, MAX_INTRO), [i, online.state], (m) => { if (m.t === 'online') online.start(); });
       return;
     }
-    const ws = accept(sock, key); if (url.searchParams.get('k') === code) room.phone(ws, url); else ws.close('old');
+    const friend = role === '/ws/friend', ws = accept(sock, key, friend ? MAX_INTRO : undefined); if (url.searchParams.get('k') !== code) ws.close('old'); else if (friend) room.friend(ws, url); else room.phone(ws, url);
   });
 }
 
