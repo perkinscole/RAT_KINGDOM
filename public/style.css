@@ -1,5 +1,6 @@
 :root { --ink: #e9dfc6; --blood: #a3131a; --head: Luminari, "Almendra", "Palatino Linotype", Palatino, serif; }
-* { box-sizing: border-box; margin: 0; }
+/* On phones, tapping fast must not zoom. Every element needs it: on an iPhone a panel that scrolls goes back to zooming. */
+* { touch-action: manipulation; box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; background: #0b0d12; color: var(--ink); font: 16px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; user-select: none; }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; } #lens, #vig { pointer-events: none; }
 #vig { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 50%, transparent 62%, rgba(4, 5, 9, .4) 100%); }
