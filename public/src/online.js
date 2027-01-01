@@ -24,7 +24,7 @@ class Friend {
     this.small = small; this.line = line; this.id = id; this.name = name; this.on = on; this.seq = -1; this.pads = new Map(); this.queue = []; this.up = false; this.born = performance.now();
     const pc = this.pc = new RTCPeerConnection({ iceServers: on.ice });
     const v = pc.addTransceiver(on.picture(), { direction: 'sendonly', sendEncodings: [{ maxBitrate: 5e6, maxFramerate: 60 }] }); this.video = v.sender;
-    pc.addTransceiver(on.sound.tap(), { direction: 'sendonly' });
+    this.audio = pc.addTransceiver(on.sound.tap(), { direction: 'sendonly' }).sender;
     // Macs have a chip for H.264, which leaves the processor free for the game.
     const codecs = RTCRtpSender.getCapabilities?.('video')?.codecs; if (codecs && v.setCodecPreferences) { const h = (c) => (/h264/i.test(c.mimeType) ? 0 : 1); try { v.setCodecPreferences([...codecs].sort((a, b) => h(a) - h(b))); } catch { /* the browser's own choice will do */ } }
     this.ui = pc.createDataChannel('ui'); this.ui.onopen = () => { this.stale = true; };
@@ -56,7 +56,7 @@ class Friend {
 
 export class Online {
   constructor({ input, sound, camera, canvas, lens }) {
-    Object.assign(this, { input, sound, canvas, lens, friends: new Map(), ice: [], state: { state: 'off' } }); this.last = 0;
+    Object.assign(this, { input, sound, canvas, lens, friends: new Map(), ice: [], state: { state: 'off' } }); this.last = 0; sound.onFeed = (track) => { for (const f of this.friends.values()) f.audio.replaceTrack(track).catch(() => {}); };
     const v = new THREE.Vector3(); this.ground = (m) => { v.set(m.x, m.y, 0.5).unproject(camera).sub(camera.position); if (v.y >= 0) return null; const t = -camera.position.y / v.y; return { x: camera.position.x + v.x * t, z: camera.position.z + v.z * t }; };
     this.mirror = new Mirror(document.body);
     this.boxes = [...document.querySelectorAll('.online')]; for (const b of this.boxes) { b.addEventListener('mousedown', (e) => e.stopPropagation()); b.addEventListener('click', () => { b.blur(); this.click(); }); } this.draw();
