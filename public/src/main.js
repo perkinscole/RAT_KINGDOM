@@ -124,7 +124,7 @@ function updateCamera(dt, t) {
 function frame(dt, t) {
   const pads = [...navigator.getGamepads()].filter(Boolean), tapped = input.phoneStart(), start = input.hit('Enter') || pads.some((g) => g.buttons[9]?.pressed), startEdge = (start && !frame.held) || tapped; frame.held = pads.some((g) => g.buttons[9]?.pressed);
   const menu = input.menu(), wants = input.joiners(), pushing = wants.some((d) => d.kind !== 'phone'), any = input.anyPress || tapped || (pushing && !frame.any); frame.any = pushing;
-  if (input.anyPress) sound.unlock();
+  if (input.anyPress || (pushing && any)) sound.unlock();
   if (input.hit('KeyM')) hud.toast(sound.toggle() ? 'Sound off' : 'Sound on');
   if (mode === 'title' && any) intro();
   else if (mode === 'video' && any) { if ($('video').classList.contains('maker')) afterLogo(); else endVideo(); }
