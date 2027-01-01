@@ -33,8 +33,8 @@ export class Look {
       uniform sampler2D tMap; uniform vec2 uPx; uniform float uFirst; vec3 s(float x, float y) { vec3 c = min(texture2D(tMap, vUv + vec2(x, y) * uPx).rgb, vec3(24.0)); if (uFirst > 0.5) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(0.7, 1.7, l) / (1.0 + l * 0.12); } return c; }
       void main() { gl_FragColor = vec4(s(0.0, 0.0) * 0.25 + (s(-1.0, -1.0) + s(1.0, -1.0) + s(-1.0, 1.0) + s(1.0, 1.0)) * 0.125 + (s(-2.0, 0.0) + s(2.0, 0.0) + s(0.0, -2.0) + s(0.0, 2.0)) * 0.0625, 1.0); }`);
     this.up = pass({ tMap: T(), uPx: { value: new THREE.Vector2() } }, 'uniform sampler2D tMap; uniform vec2 uPx; vec3 s(float x, float y) { return texture2D(tMap, vUv + vec2(x, y) * uPx).rgb; } void main() { gl_FragColor = vec4((s(-1.0, -1.0) + s(1.0, -1.0) + s(-1.0, 1.0) + s(1.0, 1.0) + 2.0 * (s(-1.0, 0.0) + s(1.0, 0.0) + s(0.0, -1.0) + s(0.0, 1.0)) + 4.0 * s(0.0, 0.0)) / 16.0, 1.0); }'); Object.assign(this.up, { blending: THREE.AdditiveBlending, transparent: true });
-    this.last = pass({ tMap: T(), tGlow: T(), tShade: T(), tDepth: T(), uEdge: { value: new THREE.Vector3() }, uMen: { value: 0 }, uMan: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uHue: { value: Array.from({ length: 4 }, () => new THREE.Color()) }, uAo: { value: 1 }, uExp: { value: 1 }, uTime: { value: 0 }, uCool: { value: this.grade.cool }, uWarm: { value: this.grade.warm } }, /* glsl */`
-      uniform sampler2D tMap, tGlow, tShade; uniform vec3 uEdge, uHue[4]; uniform vec4 uMan[4]; uniform int uMen; uniform float uAo, uExp, uTime; uniform vec3 uCool, uWarm;
+    this.last = pass({ tMap: T(), tGlow: T(), tShade: T(), tDepth: T(), uEdge: { value: new THREE.Vector3() }, uMen: { value: 0 }, uKnights: { value: 1 }, uMan: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uHue: { value: Array.from({ length: 4 }, () => new THREE.Color()) }, uAo: { value: 1 }, uExp: { value: 1 }, uTime: { value: 0 }, uCool: { value: this.grade.cool }, uWarm: { value: this.grade.warm } }, /* glsl */`
+      uniform sampler2D tMap, tGlow, tShade; uniform vec3 uEdge, uHue[4]; uniform vec4 uMan[4]; uniform int uMen; uniform float uKnights; uniform float uAo, uExp, uTime; uniform vec3 uCool, uWarm;
       vec3 agx(vec3 v) { // Troy Sobotka's film curve, in the short form by Benjamin Wrensch
         const mat3 A = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104), B = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
         v = clamp((log2(max(A * v, vec3(1e-10))) + 12.47393) / 16.5, 0.0, 1.0); vec3 x2 = v * v, x4 = x2 * x2; v = 15.5 * x4 * x2 - 40.14 * x4 * v + 31.96 * x4 - 6.868 * x2 * v + 0.4298 * x2 + 0.1191 * v - 0.00232;
@@ -51,13 +51,14 @@ export class Look {
         vec4 all = texture2D(tMap, vUv); vec3 c = all.rgb; float l = dot(c, vec3(0.3, 0.6, 0.1)); c *= mix(1.0, texture2D(tShade, vUv).r, uAo * 0.85 / (1.0 + l * 1.6)); c += texture2D(tGlow, vUv).rgb * 0.22;
         c *= uExp; l = dot(c, vec3(0.3, 0.6, 0.1)); c *= mix(uCool, uWarm, smoothstep(0.02, 0.6, l)); vec2 e = vUv - 0.5; c *= 1.0 - dot(e, e) * 0.75; c = agx(c);
         vec2 near = ring(1.0), far = ring(1.9); float man = smoothstep(-3.0, 0.0, all.a); // 0 on a knight, who is never drawn over
-        c = mix(c, vec3(1.0, 0.94, 0.78), smoothstep(4.0, 7.0, near.x) * (1.0 - smoothstep(4.0, 7.0, all.a)) * man * uEdge.z); c = mix(c, vec3(0.02, 0.01, 0.015), (1.0 - smoothstep(-5.0, -2.0, far.y)) * man * 0.8); if (near.y < -2.0) c = mix(c, hue(), (1.0 - smoothstep(-5.0, -2.0, near.y)) * man);
+        c = mix(c, vec3(1.0, 0.94, 0.78), smoothstep(4.0, 7.0, near.x) * (1.0 - smoothstep(4.0, 7.0, all.a)) * man * uEdge.z); c = mix(c, vec3(0.02, 0.01, 0.015), (1.0 - smoothstep(-5.0, -2.0, far.y)) * man * 0.8 * uKnights); if (near.y < -2.0) c = mix(c, hue(), (1.0 - smoothstep(-5.0, -2.0, near.y)) * man * uKnights);
         c += (fract(sin(dot(gl_FragCoord.xy + uTime, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.018; gl_FragColor = vec4(c, 1.0);
       }`);
   }
   size(w, h) { this.w = w; this.h = h; this.edges(this.small); const L = LEVELS[this.level], k = Math.min(devicePixelRatio, L.ratio); this.r.setPixelRatio(k); this.r.setSize(w, h, false); const W = Math.max(8, Math.floor(w * k)), H = Math.max(8, Math.floor(h * k)); this.main.setSize(W, H); this.ao.setSize(W >> 1, H >> 1); this.ao2.setSize(W >> 1, H >> 1); this.steps.forEach((t, i) => t.setSize(Math.max(1, W >> (i + 1)), Math.max(1, H >> (i + 1)))); }
   // Small screens get thicker, stronger edges.
-  edges(small) { this.small = small; const px = (small ? 0.0042 : 0.0026) * this.h; this.last.uniforms.uEdge.value.set(px / this.w, px / this.h, small ? 0.9 : 0.5); }
+  // who: 'all', 'rats' or 'none' get edges.
+  edges(small, who = this.edged || 'all') { this.small = small; this.edged = who; this.last.uniforms.uKnights.value = who === 'all' ? 1 : 0; const px = (small ? 0.0042 : 0.0026) * this.h; this.last.uniforms.uEdge.value.set(px / this.w, px / this.h, who === 'none' ? 0 : small ? 0.9 : 0.5); }
   // Where the knights are and what colour each one's edge is.
   men(players, camera) {
     const u = this.last.uniforms, v = this.v ??= new THREE.Vector3(); let n = 0;

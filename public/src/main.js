@@ -105,6 +105,11 @@ video.addEventListener('ended', endVideo);
 // thicker outlines, and blood that clears sooner. Everyone shares the one picture.
 let small;
 function suit() { const s = touch || online.small; if (s === small) return; small = s; gore.calm = s; look.edges(s); }
+// Who gets an outline, chosen on the pause screen and remembered. It is part of the one picture, so it changes for everybody.
+const EDGES = { all: 'Outlines: everyone', rats: 'Outlines: rats only', none: 'Outlines: off' };
+function setEdges(who) { if (!Object.hasOwn(EDGES, who)) who = 'all'; try { localStorage.ratEdges = who; } catch { /* private window */ } look.edges(small, who); $('edges').textContent = EDGES[who]; }
+const nextEdges = () => { const k = Object.keys(EDGES); setEdges(k[(k.indexOf(look.edged) + 1) % k.length]); };
+$('edges').addEventListener('click', (e) => { e.stopPropagation(); e.currentTarget.blur(); nextEdges(); }); setEdges(localStorage.ratEdges);
 const cam = { x: 0, z: 0, d: 25, a: 0.24, y: 0.8 };
 function updateCamera(dt, t) {
   let x = 0, z = 0, d = 27, hold = null; const V = game.level.view, F = game.story?.focus;
@@ -130,7 +135,7 @@ function frame(dt, t) {
     for (const p of [...game.players]) if (p.input.kind === 'phone' && p.input.silent && performance.now() - p.input.heard > 8000) { game.removePlayer(p); hud.lobby(game.players); }
   } else if (mode === 'play') {
     if (game.phase === 'over' || game.phase === 'won') { overT += dt; if (overT > 2.2) { hud.over(game); go('over'); overT = 0; } }
-    else { if (input.hit('Escape') || input.hit('KeyP') || (startEdge && !input.hit('Enter'))) { paused = !paused; $('pause').hidden = !paused; } for (const d of wants) if (!paused || d.kind !== 'keys') join(d); if (paused) pickKnights(menu.sides); if (paused && input.hit('KeyQ')) { paused = false; $('pause').hidden = true; toLobby(); } }
+    else { if (input.hit('Escape') || input.hit('KeyP') || (startEdge && !input.hit('Enter'))) { paused = !paused; $('pause').hidden = !paused; } for (const d of wants) if (!paused || d.kind !== 'keys') join(d); if (paused) { pickKnights(menu.sides); if (input.hit('KeyO')) nextEdges(); } if (paused && input.hit('KeyQ')) { paused = false; $('pause').hidden = true; toLobby(); } }
   } else if (mode === 'over') { overT += dt; if (overT > 1 && startEdge) { const next = game.phase === 'won' && KINDS[KINDS.indexOf(kind) + 1]; if (next && next !== 'horde') setKind(next); begin(game.phase === 'over'); } else if (overT > 1 && input.hit('Escape')) { gore.reset(); toLobby(); } }
   if (!paused) {
     if (mode === 'play' || mode === 'over') { if (spare.some((k) => k?.root.visible)) spares(0); game.update(dt); }
