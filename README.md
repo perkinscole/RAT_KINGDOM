@@ -44,7 +44,7 @@ You need [Node.js](https://nodejs.org) 18 or newer. There is nothing else to ins
 
 Tap attack for quick hits. Hold it to charge a power attack, and let go to land it: it flattens small rats and staggers brutes. Hold block to face the nearest danger and stop bites. Each one wears the block down (it turns red), and when it is gone your knight is left open for a moment. A block raised at the last instant costs nothing and stuns the rat.
 
-`Enter` or Start begins. In the lobby, left and right choose your knight, up and down change the mode (phones have buttons for both), `B` adds a bot and `Backspace` removes the last player. `Esc` pauses, and you can change knight there too. `M` mutes.
+`Enter` or Start begins. In the lobby, left and right choose your knight, up and down change the mode (phones have buttons for both), `B` adds a bot and `Backspace` removes the last player. `Esc` pauses, and you can change knight there too. `M` mutes. The pause screen also has a button (`O`) for outlines: everyone, rats only, or off. The host's choice shows on every screen in the game.
 
 ### Combinations
 
