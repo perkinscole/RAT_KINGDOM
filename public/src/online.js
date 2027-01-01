@@ -110,7 +110,7 @@ export class Online {
     this.fit(); this.pen.drawImage(this.canvas, 0, 0, this.pic.width, this.pic.height); if (this.lens.width) this.pen.drawImage(this.lens, 0, 0, this.pic.width, this.pic.height);
     if (now - (this.told || 0) < 40) return; this.told = now;
     const size = `${page.w}x${page.h}`; if (size !== this.size) { this.size = size; this.all({ t: 'size', w: page.w, h: page.h }); }
-    if (up.some((f) => f.stale && f.ui.readyState === 'open')) { const page = JSON.stringify(this.mirror.whole()); for (const f of up) { f.stale = false; f.tell({ t: 'size', w: page.w, h: page.h }); f.tell(page); } return; }
+    if (up.some((f) => f.stale && f.ui.readyState === 'open')) { const words = JSON.stringify(this.mirror.whole()); for (const f of up) { f.stale = false; f.tell({ t: 'size', w: page.w, h: page.h }); f.tell(words); } return; }
     const d = this.mirror.changes(); if (!d) return; const s = JSON.stringify(d); for (const f of up) { if (f.ui.bufferedAmount > 400000) f.behind = true; else if (f.behind) { if (!f.ui.bufferedAmount) { f.behind = false; f.stale = true; } } else f.tell(s); }
   }
 }

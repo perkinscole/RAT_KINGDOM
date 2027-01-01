@@ -61,7 +61,7 @@ function play() { video.play().catch((e) => { if (e.name !== 'NotAllowedError') 
 
 // Words and meters, copied from the game's page. They live in a frame the size of the game's own window, scaled to fit.
 const frame = $('words'), loaded = new Promise((r) => { frame.onload = r; });
-frame.srcdoc = '<!doctype html><html><head><link rel="stylesheet" href="/style.css"><style>html,body{background:none!important}.qr span{word-break:normal!important}' + (touch ? '.qr,table,.tip,.dim{display:none!important}' : '') + '</style></head><body></body></html>';
+frame.srcdoc = '<!doctype html><html><head><link rel="stylesheet" href="/style.css"><style>html,body{background:none!important}.qr span{word-break:normal!important}' + (touch ? '.qr,table,.tip,.dim,#go{display:none!important}' : '') + '</style></head><body></body></html>';
 await loaded; const doc = frame.contentDocument;
 let nodes = new Map(), W = 1280, H = 720, scale = 1, left = 0, top_ = 0;
 function make(d) {
@@ -89,13 +89,17 @@ function show(m) {
     if (op === 'k') children(e, a); else if (op === 'x') e.data = a; else if (op === 'a') attr(e, a, b); else if (op === 'r') { const c = e.getAttribute('class'); e.setAttribute('class', ''); void e.getBoundingClientRect(); e.setAttribute('class', c); }
   }
 }
+// The controller says where its buttons leave room, from left to right.
+let free = null; window.thumbs = (l, r) => { free = [l, r]; fit(); };
 // On an upright phone the picture goes to the top, and the buttons below it.
 function fit() {
   scale = Math.min(innerWidth / W, innerHeight / H); left = (innerWidth - W * scale) / 2; top_ = (innerHeight - H * scale) / 2;
   if (touch && innerHeight > innerWidth) { const safe = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe')) || 0; top_ = Math.min(top_, 54 + safe); $('touch').contentDocument?.documentElement.style.setProperty('--below', `${top_ + H * scale}px`); }
+  const css = doc.documentElement, wide = touch && innerWidth > innerHeight, box = $('touch').getBoundingClientRect(); css.classList.toggle('foot', wide); css.style.setProperty('--foot', `${74 / scale}px`);
+  css.classList.toggle('thumbs', wide && !!free); if (free) { css.style.setProperty('--l', `${Math.max(0, (box.left + free[0] - left) / scale)}px`); css.style.setProperty('--r', `${Math.max(0, W - (box.left + free[1] - left) / scale)}px`); }
   Object.assign($('stage').style, { width: W + 'px', height: H + 'px', transform: `translate(${left}px, ${top_}px) scale(${scale})` });
 }
-addEventListener('resize', fit); fit();
+addEventListener('resize', () => { fit(); setTimeout(fit, 600); }); fit(); // again later: while an iPhone turns, Safari gives the controller its old size for a moment
 
 function draw(c) {
   const q = qrcode(0, 'M'); q.addData(phoneUrl); q.make(); const n = q.getModuleCount(), k = 6, g = c.getContext('2d'); c.width = c.height = (n + 6) * k;

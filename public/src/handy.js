@@ -23,8 +23,10 @@ export class Handy {
     this.root = el('div', { id: 'handy' }, [this.frame, ...Object.values(this.menus), this.room, el('div', { id: 'sideways' }, [el('b', { textContent: 'Turn your phone sideways' }), el('span', { textContent: 'Nothing happens? Switch off the rotation lock.' })])]); document.body.append(this.root);
     // The frame calls this when it is ready.
     window.padHere = (hear) => { this.hear = hear; this.pad.rejoin(); return (m) => this.pad.receive(m); };
+    window.thumbs = (l, r) => { this.free = [l, r]; this.fit(); };
     this.pad = new HerePad((m) => this.hear?.(m)); input.phones.set('here', this.pad); this.frame.src = '/phone?over=1&here=1';
     const ua = navigator.userAgent; this.told = !/iPhone|iPod/.test(ua) || /CriOS|FxiOS|EdgiOS|GSA\//.test(ua) || matchMedia('(display-mode: standalone)').matches;
+    document.getElementById('game').addEventListener('click', () => {}); // without this an iPhone never reports a tap on the picture, not even to the window
     addEventListener('click', () => {
       sound.unlock(); this.awake(); if (this.mode === 'title') { prime(); document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); } if (this.mode === 'title' || this.mode === 'video') input.anyPress = true;
     });
@@ -35,7 +37,8 @@ export class Handy {
   awake() { if (!this.lock || this.lock.released) navigator.wakeLock?.request('screen').then((l) => { this.lock = l; }).catch(() => {}); }
   // The fight buttons keep their real size under the thumbs, however the page is scaled.
   fit() {
-    Object.assign(this.frame.style, { width: `${page.w * page.k}px`, height: `${page.h * page.k}px`, transform: `scale(${1 / page.k})` }); const up = page.upright;
+    Object.assign(this.frame.style, { width: `${page.w * page.k}px`, height: `${page.h * page.k}px`, transform: `scale(${1 / page.k})` }); const up = page.upright, [l, r] = this.free || [0, page.w * page.k], css = document.documentElement;
+    css.classList.toggle('thumbs', !!this.free && !up); css.style.setProperty('--l', `${l / page.k}px`); css.style.setProperty('--r', `${page.w - r / page.k}px`);
     this.room.hidden = this.mode !== 'lobby' || this.told || up || innerHeight >= Math.min(screen.width, screen.height) - 30; this.root.classList.toggle('upright', up); Object.assign(this.root.lastChild.style, { width: `${innerWidth / page.k}px`, height: `${innerHeight / page.k}px` }); if (up && this.mode === 'play') this.input.tap('Escape'); // pause
   }
   update(mode, paused, game) {
