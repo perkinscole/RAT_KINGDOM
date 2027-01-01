@@ -4,7 +4,9 @@ import { PhonePad } from './input.js';
 import { hosted } from './util.js';
 
 // Opened from Cole's Arcade, for a party: it hears where the game is, so that the host's friends can follow.
-function tellArcade(url) { if (parent !== window && new URLSearchParams(location.search).has('arcade')) parent.postMessage({ from: 'coles-arcade-game', say: 'room', code: new URL(url).searchParams.get('k') }, '*'); }
+// The code lets anybody in, so no other site hears it. If the arcade moves, change its address here. A copy on your own computer tells whatever opened it.
+const ARCADE = ['localhost', '127.0.0.1'].includes(location.hostname) ? '*' : 'https://arcade-production-ccd8a968.up.railway.app';
+function tellArcade(url) { if (parent !== window && new URLSearchParams(location.search).has('arcade')) parent.postMessage({ from: 'coles-arcade-game', say: 'room', code: new URL(url).searchParams.get('k') }, ARCADE); }
 
 // A connection that comes back by itself.
 class Line {
