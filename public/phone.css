@@ -1,5 +1,6 @@
 :root { --c: #d5cbb0; --ink: #e9dfc6; }
-* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* On phones, tapping fast must not zoom. Every element needs it: on an iPhone a panel that scrolls goes back to zooming. */
+* { touch-action: manipulation; box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 [hidden] { display: none !important; }
 html, body { position: fixed; inset: 0; overflow: hidden; background: #14110f; color: var(--ink); font: 17px/1.3 "Avenir Next", system-ui, sans-serif; touch-action: none; overscroll-behavior: none; }
 button { font: inherit; color: inherit; border: 0; touch-action: none; }
