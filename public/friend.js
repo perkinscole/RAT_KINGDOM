@@ -165,3 +165,5 @@ $('form').addEventListener('submit', (e) => {
   $('form').hidden = $('how').hidden = $('padonly').hidden = true; video.srcObject = feed; video.play().catch(() => {}); say('Looking for the game'); connect();
 });
 $('go').disabled = false;
+// Opened from Cole's Arcade, which has asked for the name already.
+{ const q = new URLSearchParams(location.search), name = (q.get('name') || '').slice(0, 14); if (q.has('arcade') && name) { $('name').value = name; $('form').requestSubmit(); } }
