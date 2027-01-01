@@ -21,14 +21,6 @@ export function makeModels(group, std) {
   };
   for (const g of Object.values(made)) g.scale.setScalar(1.4); return made;
 }
-// The cat is too big to see all of. This is the end that matters.
-function paw() {
-  const g = new THREE.Group(), mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }), fur = mat(0xe58a34), dark = mat(0xb35c1a), white = mat(0xf6ead6), claw = mat(0xe9dfc6);
-  const add = (geo, m, x, y, z, s) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); if (s) o.scale.set(...s); o.castShadow = true; g.add(o); };
-  add(new THREE.CylinderGeometry(1.25, 0.95, 14, 18), fur, 0, 8, -0.5); for (let i = 0; i < 6; i++) add(new THREE.CylinderGeometry(1.03 + i * 0.045, 1 + i * 0.045, 0.45, 18), dark, 0, 2.6 + i * 1.7, -0.5); add(new THREE.SphereGeometry(1.45, 18, 12), white, 0, 0.9, 0, [1, 0.62, 1.05]);
-  for (const [x, z] of [[-1, 0.95], [-0.36, 1.35], [0.36, 1.35], [1, 0.95]]) { add(new THREE.SphereGeometry(0.52, 12, 9), white, x, 0.55, z, [1, 0.95, 1.2]); const c = new THREE.ConeGeometry(0.09, 0.42, 6).rotateX(2.1); add(c, claw, x, 0.3, z + 0.6); } return g;
-}
-
 export const Powers = {
   // Returns true if this was one of ours.
   relish(p, kind) {
@@ -37,7 +29,7 @@ export const Powers = {
     else if (kind === 'pepper') { p.fire = 12; this.sound.munch(); this.sound.whoosh?.(p.x); say('ate a whole dragon pepper. Swing to breathe fire.'); }
     else if (kind === 'garlic') { p.reek = 12; this.sound.munch(); say('ate all of the garlic. Rats keep back.'); }
     else if (kind === 'ice') this.freeze(p);
-    else if (kind === 'cat') { this.cat = { n: 6, t: 0.4, mesh: this.paw ??= paw(), p }; this.scene.add(this.paw); this.paw.position.y = 30; this.sound.meow?.(); this.hud.banner('The cat is home', 'Mind your heads'); }
+    else if (kind === 'cat') this.callCats(p); // cats.js
     else return false; return true;
   },
   freeze(p) { this.sound.freeze?.(p.x); this.shock(p.x, p.z, 17, '#9fe0ff', 0.7); this.hud.toast('A very cold wind. Frozen rats shatter.', '#9fdcff'); for (const r of this.rats) if (Math.hypot(r.x - p.x, r.z - p.z) < 18 && !r.away && r.state !== 'spawn') { if (r.state === 'latched') { r.host.latched--; r.y = 0; } r.ball = null; r.ice = r.boss ? 2.2 : 5.5; r.state = 'chase'; r.t = 0; r.y = 0; r.vx = r.vz = r.vy = 0; } },
@@ -63,7 +55,6 @@ export const Powers = {
 
   updatePowers(dt) {
     this.fire ??= new Fires(this.scene, 64); this.fumes ??= (() => { const s = new Smoke(110, 0x86a82a); this.scene.add(s); return s; })();
-    const C = this.cat; if (C) this.prowl(C, dt);
     for (const p of this.players) if (p.reek > 0 && !p.down && Math.random() < dt * 16) this.puff(p.x, 0.2, p.z, 1, 2.9);
     this.embers = this.embers.filter((e) => { e.t += dt; e.x += e.vx * dt; e.z += e.vz * dt; e.vx *= 1 - dt * 3; e.vz *= 1 - dt * 3; return e.t < e.life; });
     const hot = this.embers.map((e) => ({ x: e.x, y: e.y - 0.5 + e.t, z: e.z, s: e.s * (1 - e.t / e.life) + 0.05 })); for (const p of this.players) if (p.fire > 0 && !p.down) hot.push({ x: p.x, y: 1.95, z: p.z, s: 0.5 });
@@ -71,16 +62,8 @@ export const Powers = {
     this.fire.flames.visible = this.fire.sparks.visible = hot.length > 0; this.fire.update(dt, hot);
     this.puffs = this.puffs.filter((f) => (f.t += dt) < f.life).slice(-110); this.puffs.forEach((f, i) => this.fumes.set(i, f.x, f.y + f.t * 0.7, f.z, f.s * (0.6 + f.t), 0.5 * Math.sin(f.t / f.life * Math.PI))); this.fumes.done(this.puffs.length);
   },
-  // The paw picks the thickest crowd, casts a shadow over it, and comes down.
-  prowl(C, dt) {
-    const m = C.mesh; C.t -= dt;
-    if (!C.at) { m.position.y = Math.min(30, m.position.y + dt * 38); if (C.t > 0) return; if (!C.n) { m.removeFromParent(); this.cat = null; return; } const near = this.rats.filter((r) => !r.away && r.state !== 'latched' && r.hp > 0 && Math.abs(r.x - this.view.x) < this.view.d * 0.6); if (!near.length) { C.t = 0.4; C.idle = (C.idle || 0) + 1; if (C.idle > 25) C.n = 0; return; }
-      let b = near[0], bs = -1; for (let i = 0; i < 12; i++) { const r = pick(near), s = near.reduce((a, q) => a + (Math.hypot(q.x - r.x, q.z - r.z) < 2.6 ? q.T.cost : 0), 0); if (s > bs) { bs = s; b = r; } } C.at = { x: b.x, z: b.z }; C.t = 0.5; C.n--; m.position.set(b.x, 30, b.z); this.ring(b.x, b.z, 2.7, 0.5, 0x000000); return; }
-    m.position.y = Math.max(0, 30 * Math.max(0, C.t - 0.02) / 0.5); if (C.t > 0) return; const { x, z } = C.at; C.at = null; C.t = 0.75;
-    for (const r of [...this.rats]) { const dx = r.x - x, dz = r.z - z, d = Math.hypot(dx, dz) || 1; if (d < 2.7 + r.r) this.hurtRat(r, r.boss ? 7 : 16, dx / d, dz / d, 9, { p: C.p, how: 'power' }); } this.shock(x, z, 4, '#ffcf9a', 0.3); this.gore.kick(x, z, 5, 9); this.sound.boom(); if (C.n % 3 === 1) this.sound.meow?.(); this.shake = 1; this.stop = Math.max(this.stop, 0.06);
-  },
   clearMayhem() {
-    for (const w of this.waves || []) { w.m.material.dispose(); w.m.removeFromParent(); } for (const b of this.blobs || []) b.mesh.removeFromParent(); this.vortex?.g.removeFromParent(); this.cat?.mesh.removeFromParent(); this.waves = []; this.blobs = []; this.hazards = []; this.embers = []; this.puffs = []; this.vortex = this.cat = null;
+    for (const w of this.waves || []) { w.m.material.dispose(); w.m.removeFromParent(); } for (const b of this.blobs || []) b.mesh.removeFromParent(); this.vortex?.g.removeFromParent(); this.waves = []; this.blobs = []; this.hazards = []; this.embers = []; this.puffs = []; this.vortex = null; this.cats = [];
     if (this.fire) { this.fire.flames.visible = this.fire.sparks.visible = false; this.fumes.done(0); }
   },
 };
