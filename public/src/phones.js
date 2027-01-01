@@ -3,6 +3,9 @@ import qrcode from '/vendor/qrcode.js';
 import { PhonePad } from './input.js';
 import { hosted } from './util.js';
 
+// Opened from Cole's Arcade, for a party: it hears where the game is, so that the host's friends can follow.
+function tellArcade(url) { if (parent !== window && new URLSearchParams(location.search).has('arcade')) parent.postMessage({ from: 'coles-arcade-game', say: 'room', code: new URL(url).searchParams.get('k') }, '*'); }
+
 // A connection that comes back by itself.
 class Line {
   constructor(url, hello, hear, lost) { Object.assign(this, { url, hello, hear, lost }); this.connect(); setInterval(() => { if (hello) this.send({ t: 'hi' }); }, 25000); } // a free service falls asleep if it hears nothing
@@ -22,7 +25,7 @@ export class Phones {
   }
   connect() {
     if (this.online) this.online.openDoor = (url, hello, up) => { const far = new Line(`${url}/ws/host`, hello, (m) => { if (m.t === 'open') up(true, m); else this.hear(m, far); }, () => { up(false); this.lost(far); }); return far; };
-    if (hosted) { this.online.host().then((url) => { this.urls = [url]; this.drawCode(); }); return; }
+    if (hosted) { this.online.host().then((url) => { this.urls = [url]; this.drawCode(); tellArcade(url); }); return; }
     const near = new Line(`ws://${location.host}/ws/host`, null, (m) => {
       if (m.t === 'info') { this.urls = m.urls; this.drawCode(); }
       else if (m.t === 'online') this.online?.status(m);
