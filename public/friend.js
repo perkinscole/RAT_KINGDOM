@@ -61,7 +61,7 @@ function play() { video.play().catch((e) => { if (e.name !== 'NotAllowedError') 
 
 // Words and meters, copied from the game's page. They live in a frame the size of the game's own window, scaled to fit.
 const frame = $('words'), loaded = new Promise((r) => { frame.onload = r; });
-frame.srcdoc = '<!doctype html><html><head><link rel="stylesheet" href="/style.css"><style>html,body{background:none!important}.qr span{word-break:normal!important}' + (touch ? '.qr,table,.tip,.dim{display:none!important}' : '') + '</style></head><body></body></html>';
+frame.srcdoc = '<!doctype html><html><head><link rel="stylesheet" href="/style.css"><style>html,body{background:none!important}.qr span{word-break:normal!important}' + (touch ? '.qr,table,.tip,.dim,#go{display:none!important}' : '') + '</style></head><body></body></html>';
 await loaded; const doc = frame.contentDocument;
 let nodes = new Map(), W = 1280, H = 720, scale = 1, left = 0, top_ = 0;
 function make(d) {
@@ -99,7 +99,7 @@ function fit() {
   css.classList.toggle('thumbs', wide && !!free); if (free) { css.style.setProperty('--l', `${Math.max(0, (box.left + free[0] - left) / scale)}px`); css.style.setProperty('--r', `${Math.max(0, W - (box.left + free[1] - left) / scale)}px`); }
   Object.assign($('stage').style, { width: W + 'px', height: H + 'px', transform: `translate(${left}px, ${top_}px) scale(${scale})` });
 }
-addEventListener('resize', fit); fit();
+addEventListener('resize', () => { fit(); setTimeout(fit, 600); }); fit(); // again later: while an iPhone turns, Safari gives the controller its old size for a moment
 
 function draw(c) {
   const q = qrcode(0, 'M'); q.addData(phoneUrl); q.make(); const n = q.getModuleCount(), k = 6, g = c.getContext('2d'); c.width = c.height = (n + 6) * k;
