@@ -1,6 +1,7 @@
 // Cole's own sounds and the creature pack when they are there, plus squelches made on the spot.
 import { rand, clamp, hosted } from './util.js';
 import { Band } from './band.js';
+import { keepSound } from './keepsound.js';
 
 const O = '/original/', C = '/art/Monsters_Creatures_FREE_Sampler/OGG/';
 // Safari on older Macs cannot decode ogg, so the pack's wav copies are the fallback.
@@ -17,18 +18,26 @@ const OURS = Object.fromEntries(['miss', 'hit', 'hurt', 'over', 'music'].map((k)
 const VOICES = '/assets/voices/', code = (name, text) => { let h = 2166136261; for (const b of new TextEncoder().encode(`${name}|${text}`)) h = Math.imul(h ^ b, 16777619); return (h >>> 0).toString(16).padStart(8, '0'); };
 
 export class Sound {
-  constructor() { this.buf = {}; this.last = {}; this.muted = false; this.cx = 0; this.lines = {}; this.told = {}; fetch(VOICES + 'voices.json').then((r) => r.json()).then((j) => { this.lines = j; }).catch(() => {}); }
+  constructor() { this.buf = {}; this.last = {}; this.muted = false; this.cx = 0; this.lines = {}; this.told = {}; fetch(VOICES + 'voices.json').then((r) => r.json()).then((j) => { this.lines = j; }).catch(() => {}); this.touched = keepSound(() => this.ctx ?? null, () => this.renew()); }
   // Browsers only allow sound after a click or key press.
   unlock() {
     if (this.ctx) { this.ctx.resume(); return; }
+    this.build();
+    const load = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error('missing'); return this.ctx.decodeAudioData(await r.arrayBuffer()); };
+    // On the website: Cole's own music and sounds, and every creature is made up on the spot. If the music can't be had, the band plays.
+    const alone = () => { this.band = new Band(this.ctx, this.musicGain); if (this.wantMusic) this.music(true); }; 
+    const files = hosted ? OURS : FILES;
+    for (const [k, u] of Object.entries(files)) load(u).catch(() => load(u.replace('/OGG/', '/WAV/').replace('.ogg', '.wav'))).then((x) => { this.buf[k] = x; if (k === 'music' && this.wantMusic) this.music(true); }).catch(() => { if (k === 'music') alone(); });
+  }
+  build() {
     const ctx = this.ctx = new AudioContext(); this.out = ctx.createGain(); const comp = ctx.createDynamicsCompressor(); this.speakers = ctx.createGain(); this.speakers.gain.value = this.muted ? 0 : 1; this.mix = comp; this.out.connect(comp).connect(this.speakers).connect(ctx.destination); this.out.gain.value = 0.9;
     this.musicGain = ctx.createGain(); this.musicGain.gain.value = 0.4; this.musicGain.connect(this.out);
     const n = ctx.sampleRate, b = this.noise = ctx.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-    const load = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error('missing'); return ctx.decodeAudioData(await r.arrayBuffer()); };
-    // On the website: Cole's own music and sounds, and every creature is made up on the spot. If the music can't be had, the band plays.
-    const alone = () => { this.band = new Band(ctx, this.musicGain); if (this.wantMusic) this.music(true); }; 
-    const files = hosted ? OURS : FILES;
-    for (const [k, u] of Object.entries(files)) load(u).catch(() => load(u.replace('/OGG/', '/WAV/').replace('.ogg', '.wav'))).then((x) => { this.buf[k] = x; if (k === 'music' && this.wantMusic) this.music(true); }).catch(() => { if (k === 'music') alone(); });
+  }
+  // The phone took the sound away for good: everything again on a new one. Friends elsewhere get the new mix.
+  renew() {
+    const { feed } = this; this.build(); this.last = {}; this.speech = null; this.turn = (this.turn || 0) + 1; if (this.band) this.band = new Band(this.ctx, this.musicGain);
+    if (feed) { this.feed = null; this.onFeed?.(this.tap()); } this.song = null; if (this.wantMusic) this.music(true);
   }
   // Spoken lines. ready() fetches one early, say() plays it and gives its length in seconds, or 0 if nobody has recorded it.
   ready(name, text) { const k = code(name, text); if (!this.ctx || !this.lines[k]) return null; return (this.told[k] ??= (this.pack ??= fetch(VOICES + 'voices.bin').then((r) => r.arrayBuffer())).then((b) => this.ctx.decodeAudioData(b.slice(this.lines[k][1], this.lines[k][1] + this.lines[k][2]))).catch(() => null)); }
