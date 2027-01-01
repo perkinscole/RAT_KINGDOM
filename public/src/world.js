@@ -1,7 +1,7 @@
 // Light and sky shared by every level, building parts, and the town square level.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { seeded } from './util.js';
+import { seeded, touch } from './util.js';
 import { statue } from './folk.js';
 import { KIND, WET, bevelled, TIDE, ground, lay, surface, water, shining } from './surface.js';
 import { dressSquare } from './layouts.js';
@@ -99,7 +99,7 @@ export class World {
     this.scene = scene; this.gore = gore; this.renderer = renderer; this.skies = {}; this.t = 0; this.levels = {};
     scene.fog = new THREE.Fog(0, 38, 130); scene.background = new THREE.Color();
     scene.add(this.hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1));
-    const sun = this.sun = new THREE.DirectionalLight(0xffffff, 2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    const sun = this.sun = new THREE.DirectionalLight(0xffffff, 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(touch ? 1024 : 2048);
     Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 20, bottom: -20, near: 5, far: 70 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; scene.add(sun, sun.target); sun.shadow.radius = 3;
     this.fill = new THREE.DirectionalLight(0xffe2c4, 0.8); scene.add(this.fill, this.fill.target); // from behind the camera, so faces are never lost
     this.lights = Array.from({ length: 4 }, () => { const l = new THREE.PointLight(0xff8a3c, 60, 17, 1.7); scene.add(l); return l; });

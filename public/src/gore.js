@@ -1,6 +1,6 @@
 // All blood and body parts are generated here. Nothing is loaded.
 import * as THREE from 'three';
-import { rand, pick, clamp } from './util.js';
+import { rand, pick, clamp, page } from './util.js';
 
 const PIXELS = 39;          // stain detail, per metre of ground
 const DROPS = 2600;
@@ -122,7 +122,7 @@ class Lens {
   clear() { this.blobs.length = 0; this.g.clearRect(0, 0, this.c.width, this.c.height); this.dirty = false; }
   update(dt) {
     const { c, g } = this; if (!this.blobs.length && !this.dirty) return;
-    if (c.width !== innerWidth || c.height !== innerHeight) { c.width = innerWidth; c.height = innerHeight; }
+    if (c.width !== page.w || c.height !== page.h) { c.width = page.w; c.height = page.h; }
     g.clearRect(0, 0, c.width, c.height); this.dirty = this.blobs.length > 0;
     const H = c.height;
     this.blobs = this.blobs.filter((b) => (b.t += dt) < b.life);

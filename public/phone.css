@@ -33,3 +33,5 @@ body.over #start { top: auto; left: 50%; bottom: calc(14px + env(safe-area-inset
 }
 @media (orientation: portrait) { body.over main { top: var(--below, 54px); } body.over #buttons button { opacity: 1; } body.over #base { top: 55%; } body.over #note { top: calc(var(--below, 54px) + 6px); } body.over #start { bottom: auto; top: calc(var(--below, 54px) + 84px); } body.over #mode { bottom: auto; top: calc(var(--below, 54px) + 20px); } }
 #room { position: absolute; z-index: 5; left: 50%; top: calc(60px + env(safe-area-inset-top)); transform: translateX(-50%); width: min(430px, 92vw); display: flex; gap: 12px; align-items: center; padding: 10px 12px 10px 16px; background: #e9dfc6; color: #14110f; border-radius: 8px; font-size: 15px; } #roomok { flex: none; background: #14110f; color: #e9dfc6; border-radius: 6px; padding: 10px 14px; }
+/* The game runs on this phone as well, and shows the hearts itself. */
+body.here header { display: none; }

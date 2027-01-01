@@ -1,3 +1,4 @@
+import { touch } from './util.js';
 // Every way to control a knight gives the same thing: move, aim, and four buttons. Attack and block can be held.
 const DEAD = 0.22;
 
@@ -112,13 +113,14 @@ export class Input {
     });
     addEventListener('keyup', (e) => keys.delete(e.code));
     addEventListener('blur', () => { keys.clear(); mouse.l = mouse.r = false; });
-    el.addEventListener('mousedown', (e) => { if (e.button === 0) { mouse.l = true; pressed.add('Mouse'); } if (e.button === 2) mouse.r = true; this.anyPress = true; });
+    if (!touch) el.addEventListener('mousedown', (e) => { if (e.button === 0) { mouse.l = true; pressed.add('Mouse'); } if (e.button === 2) mouse.r = true; this.anyPress = true; });
     addEventListener('mouseup', (e) => { if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; });
     addEventListener('mousemove', (e) => { mouse.x = (e.clientX / innerWidth) * 2 - 1; mouse.y = 1 - (e.clientY / innerHeight) * 2; });
     addEventListener('contextmenu', (e) => e.preventDefault());
   }
   get mouse() { return mouse; }
   hit(code) { return pressed.has(code); }
+  tap(code) { pressed.add(code); } // a button on the screen that stands in for a key
   // Devices that asked to join on this frame.
   joiners() {
     const out = [];

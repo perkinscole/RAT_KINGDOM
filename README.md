@@ -14,7 +14,15 @@ In the story, falling sends you back to the start of the current stretch, not th
 
 Open the site ([Cole's](https://rat-kingdom.onrender.com)), and choose **Play or host a game**. Nothing to install, and nobody else's computer has to be on. The lobby shows a five-letter code. Friends open the same site and type the code, or use the link you copy from the lobby. Anyone can host, and several games can run at once.
 
-The game runs in the host's browser, so the host needs a reasonable computer and has to keep the game's tab in front. When the host leaves, the game ends.
+The game runs in the host's browser, so the host needs a reasonable computer or a fairly new phone and has to keep the game's tab in front. When the host leaves, the game ends.
+
+Any of these works:
+
+- **Phones only.** One person opens the site on a phone, chooses **Play or host a game**, and plays on that phone. Friends join on theirs by code, link or QR code.
+- **A TV or computer as the shared screen.** Open the game there. People in the room scan the code and choose **Controller only**, and friends elsewhere can still join.
+- **A mix.** Everybody can pick for themselves.
+
+Hosting on a phone uses simpler lighting, and uses a lot of battery. If that phone locks or switches to another app, the game waits for it.
 
 The website has no licensed art. Its small rats and creature sounds are made in code. Everything else is the same.
 
@@ -141,6 +149,7 @@ Included here: Cole's eight knight models in `public/assets/knights`, on the Qua
 | `look.js` | Film look: shaded corners, glow, colour grading, sky, moon, flames, sparks and smoke. It drops the finer effects one at a time if the computer falls behind |
 | `world.js` | Lights, building parts, and the town square |
 | `input.js` | Controllers, keyboard, bots |
+| `handy.js` | Hosting on a phone: thumb controls and menus, and a lighter load |
 | `phones.js` | The QR code, and messages from phones. The other end is `public/phone.js`, and `relay.js` sits between them |
 | `online.js`, `mirror.js` | Friends elsewhere: live video and sound, a sharp copy of the on-screen words, and their button presses. The other end is `public/friend.js`. In the main folder, `online.js` gets the link, `door.js` and `site.js` are the website, `tunnel.js` makes the temporary link, and `room.js` passes messages for all of them |
 | `public/assets/film/` | The Lil Bro Games logo film, shown first everywhere, and the opening movie for the website. |

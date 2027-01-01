@@ -1,6 +1,7 @@
 // The controller page. Sends the state of the pad whenever it changes, and once a second to stay alive.
 const $ = (id) => document.getElementById(id);
 const key = new URLSearchParams(location.search).get('k') || '';
+const here = new URLSearchParams(location.search).has('here'); if (here) document.body.classList.add('here');
 if (new URLSearchParams(location.search).has('over')) document.body.classList.add('over');
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join('');
 // The id lets a phone that went to sleep come back as the same knight.
@@ -16,6 +17,7 @@ function message(text, again = false) { $('msg').hidden = !text; $('text').textC
 
 function connect() {
   clearTimeout(retry); stopped = false;
+  if (here) { const tell = parent.padHere?.(receive); ws = { readyState: 1, asked: true, send: (m) => tell?.(JSON.parse(m)) }; return; } // the game is on this very page
   const w = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/phone?k=${encodeURIComponent(key)}&id=${id}`);
   w.onopen = () => { if (w === ws) dirty = true; };
   w.onmessage = (e) => { if (w === ws) receive(JSON.parse(e.data)); };
@@ -59,7 +61,7 @@ setInterval(() => { if (performance.now() - lastSent > 900) send(); }, 300);
 
 // An iPhone won't let a page fill the screen by itself, so the player has to put Safari's toolbar away. Goes when it's done.
 const safari = /iPhone|iPod/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|GSA\//.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches;
-let told = !safari; try { told ||= !!sessionStorage.ratRoom; } catch { /* private window */ }
+let told = !safari || here; try { told ||= !!sessionStorage.ratRoom; } catch { /* private window */ }
 function room() { const wide = innerWidth > innerHeight, full = innerHeight >= (wide ? Math.min(screen.width, screen.height) - 30 : Math.max(screen.width, screen.height) - 75); $('room').hidden = told || full; }
 $('roomok').addEventListener('click', () => { told = true; try { sessionStorage.ratRoom = 1; } catch { /* private window */ } room(); }); addEventListener('resize', room); room();
 

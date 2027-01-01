@@ -1,7 +1,7 @@
 // Copies the words and meters on the screen to friends elsewhere, so they stay sharp instead of being part of the video.
 // Everything gets a number the first time it is sent. After that only changes go out.
 const SKIP = new Set(['SCRIPT', 'CANVAS', 'VIDEO', 'STYLE', 'LINK']);
-const skip = (n) => (n.nodeType !== 1 && n.nodeType !== 3) || SKIP.has(n.nodeName) || n.id === 'loading' || n.id === 'dim' || n.classList?.contains('online');
+const skip = (n) => (n.nodeType !== 1 && n.nodeType !== 3) || SKIP.has(n.nodeName) || n.id === 'loading' || n.id === 'dim' || n.id === 'handy' || n.classList?.contains('online');
 const hollow = (n) => n.classList?.contains('qr'); // friends get a code of their own in here
 
 export class Mirror {

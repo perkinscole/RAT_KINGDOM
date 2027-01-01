@@ -14,7 +14,7 @@
 <script>
 const no = new URLSearchParams(location.search).get('no');
 if (no) { document.getElementById('text').textContent = no === 'wait' ? 'Too many wrong codes. Try again in ten minutes.' : 'No game has that code. Check it with your friend, and make sure their game is open.'; history.replaceState(null, '', '/'); document.getElementById('c').focus(); }
-if (matchMedia('(hover: none) and (pointer: coarse)').matches) document.getElementById('hint').textContent = 'Hosting works best on a computer. To join a friend, a phone is all you need.';
+if (matchMedia('(hover: none) and (pointer: coarse)').matches) document.getElementById('hint').textContent = 'You can host and play on this phone, and so can your friends on theirs. A newer phone helps if you host. Or host on a computer or TV, and use phones as controllers.';
 </script>
 </body>
 </html>

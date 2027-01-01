@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { PhonePad } from './input.js';
 import { Mirror } from './mirror.js';
-import { hosted } from './util.js';
+import { hosted, touch, page } from './util.js';
 
 const WIDE = 1280, TALL = 720;
 const clean = (s) => String(s || '').replace(/[^\p{L}\p{N} '.-]/gu, '').trim().slice(0, 14);
@@ -65,6 +65,7 @@ export class Online {
   all(m) { const s = JSON.stringify(m); for (const f of this.friends.values()) f.tell(s); }
   click() {
     if (this.state.state === 'off' || this.state.state === 'error') this.near.send({ t: 'online' });
+    else if (this.shown === 'on' && touch && navigator.share) navigator.share({ title: 'Rat Kingdom', text: 'Come and kill some rats.', url: this.state.url }).catch(() => {});
     else if (this.shown === 'on') navigator.clipboard.writeText(this.state.url).then(() => { this.copied = true; this.draw(); }).catch(() => prompt('Copy this link', this.state.url));
   }
   // On the website, every game is open to friends from the start. The secret makes this browser's link the same every time. A
@@ -83,11 +84,11 @@ export class Online {
     this.draw();
   }
   get shown() { return this.door && !this.through ? 'lost' : this.state.state; }
-  count() { this.draw(); const n = this.up.length; for (const f of this.up) { const p = f.video.getParameters(); if (p.encodings?.[0]) { p.encodings[0].maxBitrate = f.small ? 2.5e6 : n > 1 ? 3.5e6 : 5e6; p.encodings[0].maxFramerate = n > 1 ? 30 : 60; p.degradationPreference = 'maintain-framerate'; f.video.setParameters(p).catch(() => {}); } } }
+  count() { this.draw(); const n = this.up.length; for (const f of this.up) { const p = f.video.getParameters(); if (p.encodings?.[0]) { p.encodings[0].maxBitrate = f.small || touch ? 2.5e6 : n > 1 ? 3.5e6 : 5e6; p.encodings[0].maxFramerate = n > 1 || touch ? 30 : 60; p.degradationPreference = 'maintain-framerate'; f.video.setParameters(p).catch(() => {}); } } }
   get up() { return [...this.friends.values()].filter((f) => f.up); }
   draw() {
     const n = this.up.length, who = n ? `${n} ${n === 1 ? 'screen' : 'screens'} connected. ` : '', s = this.state;
-    const [a, b] = { off: ['Play with friends online', 'Click for a link that works from anywhere'], download: ['Getting ready', 'Downloading a small helper. Only happens once.'], start: ['Getting a link', 'This takes a few seconds'], warm: ['Link warming up', 'Often 5 to 20 minutes. Play on, and you will be told when it is ready.'], wake: ['Opening the front door', 'Can take a minute if it has been asleep. Play on.'], lost: ['Connecting', 'Reaching the front door'], on: [this.copied ? 'Link copied' : this.code ? `Invite friends: ${this.code}` : 'Copy the online link', who + (this.code ? `They enter that code at ${new URL(s.url).host}. ${this.copied ? 'Or send them the link you copied.' : 'Or click to copy a link.'}` : this.copied ? 'Send it to your friends. Click to copy it again.' : s.unsure ? 'It may need 20 minutes before it opens.' : 'Click, then send it to your friends.')], error: ['No online link', s.why] }[this.shown] || ['', ''];
+    const [a, b] = { off: ['Play with friends online', 'Click for a link that works from anywhere'], download: ['Getting ready', 'Downloading a small helper. Only happens once.'], start: ['Getting a link', 'This takes a few seconds'], warm: ['Link warming up', 'Often 5 to 20 minutes. Play on, and you will be told when it is ready.'], wake: ['Opening the front door', 'Can take a minute if it has been asleep. Play on.'], lost: ['Connecting', 'Reaching the front door'], on: [this.copied ? 'Link copied' : this.code ? `Invite friends: ${this.code}` : 'Copy the online link', who + (this.code ? `They enter that code at ${new URL(s.url).host}. ${touch ? 'Or tap to send a link.' : this.copied ? 'Or send them the link you copied.' : 'Or click to copy a link.'}` : this.copied ? 'Send it to your friends. Click to copy it again.' : s.unsure ? 'It may need 20 minutes before it opens.' : 'Click, then send it to your friends.')], error: ['No online link', s.why] }[this.shown] || ['', ''];
     for (const x of this.boxes) { x.children[0].textContent = a; x.children[1].textContent = b; }
   }
   hear(id, m, line) {
@@ -105,11 +106,11 @@ export class Online {
   frame(now) {
     if (!this.friends.size) return;
     for (const f of [...this.friends.values()]) if (!f.up && now - f.born > 40000) this.drop(f);
-    const up = this.up; if (!up.length || now - this.last < (up.length > 1 ? 31 : 14)) return; this.last = now;
+    const up = this.up; if (!up.length || now - this.last < (up.length > 1 || touch ? 31 : 14)) return; this.last = now;
     this.fit(); this.pen.drawImage(this.canvas, 0, 0, this.pic.width, this.pic.height); if (this.lens.width) this.pen.drawImage(this.lens, 0, 0, this.pic.width, this.pic.height);
     if (now - (this.told || 0) < 40) return; this.told = now;
-    const size = `${innerWidth}x${innerHeight}`; if (size !== this.size) { this.size = size; this.all({ t: 'size', w: innerWidth, h: innerHeight }); }
-    if (up.some((f) => f.stale && f.ui.readyState === 'open')) { const page = JSON.stringify(this.mirror.whole()); for (const f of up) { f.stale = false; f.tell({ t: 'size', w: innerWidth, h: innerHeight }); f.tell(page); } return; }
+    const size = `${page.w}x${page.h}`; if (size !== this.size) { this.size = size; this.all({ t: 'size', w: page.w, h: page.h }); }
+    if (up.some((f) => f.stale && f.ui.readyState === 'open')) { const page = JSON.stringify(this.mirror.whole()); for (const f of up) { f.stale = false; f.tell({ t: 'size', w: page.w, h: page.h }); f.tell(page); } return; }
     const d = this.mirror.changes(); if (!d) return; const s = JSON.stringify(d); for (const f of up) { if (f.ui.bufferedAmount > 400000) f.behind = true; else if (f.behind) { if (!f.ui.bufferedAmount) { f.behind = false; f.stale = true; } } else f.tell(s); }
   }
 }

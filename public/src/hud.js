@@ -1,4 +1,5 @@
 import { ROSTER } from './knight.js';
+import { page } from './util.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (cls, html = '') => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; return d; };
@@ -33,7 +34,7 @@ export class Hud {
   say(name, text, color) { const s = $('say'); s.hidden = !name; if (name) { s.style.setProperty('--c', color); s.firstChild.textContent = name; s.lastChild.textContent = text; } }
   // Health over townspeople. Anyone in danger off the screen is shown at its edge.
   tags(g, camera) {
-    this.pool ??= []; this.v ??= camera.position.clone(); let n = 0; const W = innerWidth, H = innerHeight;
+    this.pool ??= []; this.v ??= camera.position.clone(); let n = 0; const W = page.w, H = page.h;
     for (const f of g.folk) {
       if (f.down || !f.prey) continue; const v = this.v.set(f.x, 2.15, f.z).project(camera); let x = (v.x + 1) * W / 2, y = (1 - v.y) * H / 2; const off = x < 0 || x > W; if (off && f.hp >= f.max) continue; x = Math.max(off ? 70 : 0, Math.min(W - (off ? 70 : 0), x)); y = Math.max(120, y);
       const t = this.pool[n] ??= (() => { const e = el('tag', '<div class="life"><i></i></div><div class="bub">!</div>'); $('tags').append(e); return { e, life: e.firstChild, fill: e.firstChild.firstChild, bub: e.lastChild }; })(); n++;
