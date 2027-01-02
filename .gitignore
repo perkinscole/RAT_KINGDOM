@@ -13,3 +13,5 @@ node_modules/
 /.helper/
 # The address of your own front door for online play.
 /door.txt
+# Keys and passwords.
+.env

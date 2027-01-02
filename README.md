@@ -122,7 +122,7 @@ With no `door.txt`, or if the site doesn't answer, the game makes a temporary li
 
 The rat models, music and creature sounds are **not in this repository**, because their licences do not allow sharing them or came without one. The game reads them from the folder that contains `Characters`: either the folder this one sits in, `./art`, or wherever `ART_DIR` points. Newer versions of the knights in `Characters/Web Characters/models` are used in place of the ones in `public/assets/knights`. Without the folder, and on the website, it uses small rats, sounds and music made in code. The big rats are always made in code.
 
-The voices in `public/assets/voices` are placeholders made with [Kokoro](https://github.com/hexgrad/kokoro), an open speech model (Apache 2.0). After changing dialogue, run `tools/voices.py` to record the new lines. A line with no recording still shows as text.
+The voices in `public/assets/voices` were made with [ElevenLabs](https://elevenlabs.io). `tools/voices.txt` holds the acting directions for each line. After changing dialogue, run `tools/voices.py` with your key in `ELEVENLABS_API_KEY` to record the new lines, and never put the key in a file here. A line with no recording still shows as text.
 
 Included here: Cole's eight knight models in `public/assets/knights`, on the Quaternius rig and motions (CC0), `public/assets/knight.glb`, cut down from the [Quaternius](https://quaternius.com) Universal Animation Library (CC0), and [three.js](https://threejs.org) and [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (both MIT). Everything else you see, including the armour, town and gore, is made in code.
 

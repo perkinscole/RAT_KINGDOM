@@ -1,0 +1,82 @@
+# How each line is performed. [Words in square brackets] are directions to the actor and are never spoken.
+# Without the directions, a line must match the game's dialogue exactly. A line missing from here is read plainly.
+
+Elder Berry: [warmly] Knights! Good, you came. [grave] Giant rats are attacking the farms, and people are being eaten.
+Elder Berry: Follow this road to the chapel. Save everyone you can on the way. [reassuring] I will be right behind you. [sheepish] Quite far behind you.
+Elder Berry: Where did the rats come from? [too quickly] No idea. Nobody knows. [nervous] Please do not look into it.
+Elder Berry: [feigning innocence] What seal? I see no seal. [flustered] Many people have a sword on a red circle. Bakers, for instance.
+Elder Berry: [muttering to himself] ...He was told never to come back here.
+Elder Berry: [startled] I mean: who? [falsely cheerful] Come along. To the city. [snaps] Do stop looking at that crate.
+Elder Berry: [deadpan] Cleaning accident.
+Elder Berry: [defensive] Then they are hiding something.
+Elder Berry: [whispers, guilty] ...He promised he would only send a few.
+Elder Berry: [pedantic] We never said dead. We said "gone", [mournful] in a sad voice.
+Elder Berry: [ashamed] He said it would be a few rats. To frighten us. [sighs] He said that then he would leave us alone.
+Elder Berry: [whispers, terrified] The Piper.
+Elder Berry: [annoyed] We agreed never to say it indoors.
+Barry Cade: [grumbling] Bridge is out. Something chewed it. I can mend it, but I will NOT be nibbled while I work.
+Barry Cade: [matter-of-fact] If they get near me I am going to stop hammering and scream. That is a promise.
+Barry Cade: [ominous] And if you hear a bell, that is not church. A big rat stole the chapel bell. When it rings, the others come running.
+Barry Cade: [screaming in panic] Rat! Rat! Rat! [shouting] I am not paid for this!
+Barry Cade: [satisfied] There. Good as new. [warning] Do not jump on it.
+Barry Cade: [smug, knowing] That is called a rat king, that is.
+Brother Ale: [alarmed] Knights! The big rat stole our chapel bell. [baffled] It wears it round its neck, like a cow.
+Brother Ale: [wistful] We used to ring that bell for dinner. [grim] Now it rings, the rats come, and dinner is us. [sighs] It has already had Brother Colin.
+Brother Ale: [hushed] They came up the river three nights ago. Crates. Full of straw, [whispers] and breathing.
+Brother Ale: [serious] I kept the lid of one. That is your seal. The Order's own.
+Brother Ale: [hushed] There was a man with them. Black armour. He knew the prayers, [fearful] and he said them backwards.
+Constance Worry: [brisk] You are the knights from the chapel? Good. I run the city watch. [dry] As of this morning I am the city watch.
+Constance Worry: [urgent] Rats are coming up through the drains. Families are stuck in their houses, behind the doors with red crosses.
+Constance Worry: [commanding] Fetch them, and walk them to your Order's hall at the end of this street. It has the thickest walls in town.
+Constance Worry: [shouting] Wait! [urgent] There is one more, and it is huge. It lives in the drains under this square.
+Constance Worry: [grim] Last night it ate the Lord Mayor. Now it wears his hat and chain. [deadpan] It has already raised taxes.
+Constance Worry: [urgent] When it goes down a drain, watch the ground. It comes up right under your feet.
+Constance Worry: [curious] These are the five knights who started your Order. [suspicious] Why has somebody scratched the middle one's face off?
+Constance Worry: [flatly] That was done with a knife. Forty or fifty times.
+Constance Worry: [accusing] The rats came in crates with your seal on them. Who sent those crates?
+Constance Worry: [deadpan] The bakers have been eaten.
+Constance Worry: [serious] I took this delivery note off a crate. The rest of them went up to the castle. [accusing] And one of these two signed for them.
+Constance Worry: [moved] The whole town has come. Everyone you saved. [dry] Even the ones who complained about the chairs.
+Constance Worry: [urgent] The tower door is just ahead, but something is guarding it. [disgusted] It is three big rats with their tails tied together.
+Constance Worry: [exasperated] No, the other one is the Rat King. [tired] Barry, please.
+Constance Worry: [unimpressed] You are lying on the floor.
+Constance Worry: [wary] Sent by who?
+Constance Worry: [uneasy, hushed] Who is playing that?
+Gord Zola: [cheerful] The street ahead is blocked. People piled up their furniture to keep the rats out. [wry] It did not work, and now nobody can get past.
+Gord Zola: [excited] My cart has a barrel of gunpowder on it. Push it up to the barricade and I will light it. Rats will come for the cheese, so be quick.
+Gord Zola: [proud] Yes, I keep gunpowder with the cheese. That is why it is called Extra Strong.
+Gord Zola: [shouting gleefully] Fire in the hole! [heartbroken] Goodbye, my darlings!
+Elder Flower: [prim] It was a very stubborn stain.
+Elder Flower: [tutting] Bakers. It is always bakers.
+Elder Flower: [grave] The rats are his. But the thing that taught him is much older than he is. We know its name. [hushed] We do not say it indoors.
+Elder Flower: [scolding] We agreed never to say it!
+Porter Cullis: [out of breath] Knights! I am Porter Cullis. I keep the castle gate. There are rats inside, and everyone else is trapped in there with them.
+Porter Cullis: [proud] I ran out and pulled the drawbridge up behind me. That kept the rats in. [sheepish] It also kept the King in. I feel bad about that part.
+Porter Cullis: [helpful] Two ropes hold it up. They are tied to the posts by the moat. Cut both, and it comes down.
+Porter Cullis: [nervous] After you. [bravely] I will guard the outside. Somebody has to.
+Stu Pott: [relieved] Bless you. I am Stu Pott, the cook. The crates came to my kitchen. The label said cheese. [haunted] It was not cheese.
+Stu Pott: [grim] The biggest one took over the throne room. We call her the Queen Mother, because she is the mother of all of them. [queasy] She is in there laying eggs.
+Stu Pott: [irritated] Yes, I know rats do not lay eggs. You go in there and tell her that.
+Stu Pott: [serious] The way is through the great hall. They put all the fires out. [hushed] They like it dark.
+Stu Pott: [shouting] Knights, wait! More rats are climbing up the wall. [proudly] I have made soup.
+Stu Pott: [chuckles] Not to eat. It is boiling. Hit a pot when rats are close, and it tips all over them. It refills by itself. [ominous] Do not ask how.
+A voice behind the gate: [calling out timidly] Hello? If you are rats, there is nobody in here. [pleading] If you are not rats, please hurry.
+A voice under the throne: [shouting urgently] Break her nests! She heals while there are eggs in the room! [exasperated] I have been watching her all week!
+King Dom: [timid] Is she dead? [suddenly regal] Splendid. I am King Dom. I was not hiding. [indignant] I was guarding the underside of the throne.
+King Dom: [brisk] Now. See that big locked door? One of your knights used to live in there. Your elders have paid me for twenty years to keep it shut.
+King Dom: [conspiratorial] They told me never to look inside. [cheerful] So here is the key.
+King Dom: [intrigued] It is a journal. It belongs to somebody called Mal Practice. It says, [reading aloud] "The elders keep old books in the cellar and forbid us to read them. I have now read them all."
+King Dom: [reading aloud, uneasy] "Something in the books talks to me. It says it can teach me to command rats. It is very polite."
+King Dom: [reading aloud, solemn] "I told the elders. They threw me out, scratched my face off the painting, and told everyone I was dead."
+King Dom: [hushed] There is one more page, and the ink is still wet. [reading aloud, fearful] "I am home. The crates were only the beginning."
+King Dom: [outraged] You signed for those crates!
+King Dom: [indignant] Who is that on my throne?
+Somebody very tall: [slow, quiet, menacing] You have killed my mother.
+King Gnawbert: [booming, regal] I am King Gnawbert the Last, king of the rats. [bitter] You killed my mother.
+King Gnawbert: [haughty] I am going up to the top of my new tower, to watch your city burn. Do not follow me. I mean it. [petty] There are a lot of stairs.
+King Gnawbert: [incredulous] You climbed ALL the stairs? [dismayed] Nobody climbs all the stairs.
+King Gnawbert: [sighs] Very well. [menacing] I shall wear your helmets as thimbles.
+Mal Practice: [solemn, reverent] The Rat King is dead, my lord. The knights have killed him.
+Mal Practice: [hushed, fearful] How many more?
+The Piper: [gentle, unsettlingly calm] That is all right. [softly] I have more.
+The Piper: [whispers] All of them.
