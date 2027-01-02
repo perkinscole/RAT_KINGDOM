@@ -61,7 +61,7 @@ setInterval(() => { if (performance.now() - lastSent > 900) send(); }, 300);
 
 // An iPhone won't let a page fill the screen by itself, so the player has to put Safari's toolbar away. Goes when it's done.
 const safari = /iPhone|iPod/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|GSA\//.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches;
-let told = !safari || here; try { told ||= !!sessionStorage.ratRoom; } catch { /* private window */ }
+let told = !safari || here || parent !== top /* in the arcade, which tells people itself */; try { told ||= !!sessionStorage.ratRoom; } catch { /* private window */ }
 function room() { const wide = innerWidth > innerHeight, full = innerHeight >= (wide ? Math.min(screen.width, screen.height) - 30 : Math.max(screen.width, screen.height) - 75); $('room').hidden = told || full || document.body.classList.contains('play'); }
 // Tells the page below where the picture is free, so its words don't end up under the buttons.
 function space() {

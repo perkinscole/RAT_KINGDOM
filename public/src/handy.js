@@ -27,7 +27,7 @@ export class Handy {
     this.pad = new HerePad((m) => this.hear?.(m)); input.phones.set('here', this.pad); this.frame.src = '/phone?over=1&here=1';
     // The thumbs are in that frame, and a touch there must be able to bring the sound back too.
     this.frame.addEventListener('load', () => { for (const t of ['pointerup', 'touchend', 'click']) this.frame.contentWindow.addEventListener(t, sound.touched, { capture: true, passive: true }); });
-    const ua = navigator.userAgent; this.told = !/iPhone|iPod/.test(ua) || /CriOS|FxiOS|EdgiOS|GSA\//.test(ua) || matchMedia('(display-mode: standalone)').matches;
+    const ua = navigator.userAgent, arcade = parent !== window && new URLSearchParams(location.search).has('arcade'); this.told = arcade /* which tells people itself */ || !/iPhone|iPod/.test(ua) || /CriOS|FxiOS|EdgiOS|GSA\//.test(ua) || matchMedia('(display-mode: standalone)').matches;
     document.getElementById('game').addEventListener('click', () => {}); // without this an iPhone never reports a tap on the picture, not even to the window
     addEventListener('click', () => {
       sound.unlock(); this.awake(); if (this.mode === 'title') { prime(); document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); } if (this.mode === 'title' || this.mode === 'video') input.anyPress = true;
